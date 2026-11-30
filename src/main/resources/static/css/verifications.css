@@ -1,0 +1,126 @@
+/* Feature 12: Payment Verification and Receipt Reconciliation Styles */
+.verifications-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    margin-top: 16px;
+}
+
+.claim-card {
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.claim-card:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.claim-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border, #edf2f7);
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+}
+
+.claim-amount {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--primary, #0d9488);
+}
+
+.claim-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    font-size: 0.9rem;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 14px;
+}
+
+.claim-details strong {
+    color: var(--text, #1e293b);
+}
+
+.evidence-thumb-container {
+    margin: 12px 0;
+    padding: 10px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px dashed #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.evidence-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #334155;
+    text-decoration: none;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+}
+
+.evidence-btn:hover {
+    background: #e2e8f0;
+}
+
+.claim-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, #edf2f7);
+}
+
+.dispute-box {
+    background: #fffbeb;
+    border: 1px solid #fef3c7;
+    border-left: 4px solid #f59e0b;
+    padding: 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    font-size: 0.875rem;
+}
+
+.rejection-box {
+    background: #fef2f2;
+    border: 1px solid #fee2e2;
+    border-left: 4px solid #ef4444;
+    padding: 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    font-size: 0.875rem;
+}
+
+.admin-box {
+    background: #f0fdf4;
+    border: 1px solid #dcfce7;
+    border-left: 4px solid #22c55e;
+    padding: 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    font-size: 0.875rem;
+}
+
+.form-grid-verification {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}

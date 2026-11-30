@@ -7,6 +7,10 @@ import com.chipin.chipin.model.DebtSettlement;
 import com.chipin.chipin.model.Expense;
 import com.chipin.chipin.repository.DebtSettlementRepository;
 import com.chipin.chipin.repository.ExpenseRepository;
+import com.chipin.chipin.repository.PaymentVerificationRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +37,56 @@ public class DebtSimplificationService {
     private final ExpenseRepository expenseRepository;
     private final DebtSettlementRepository settlementRepository;
     private final RoundUpService roundUpService;
+    private final PaymentVerificationRepository verificationRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Autowired
+    public DebtSimplificationService(ExpenseRepository expenseRepository,
+                                     DebtSettlementRepository settlementRepository,
+                                     RoundUpService roundUpService,
+                                     @Autowired(required = false) PaymentVerificationRepository verificationRepository) {
+        this.expenseRepository = expenseRepository;
+        this.settlementRepository = settlementRepository;
+        this.roundUpService = roundUpService;
+        this.verificationRepository = verificationRepository;
+    }
 
     public DebtSimplificationService(ExpenseRepository expenseRepository,
                                      DebtSettlementRepository settlementRepository,
                                      RoundUpService roundUpService) {
-        this.expenseRepository = expenseRepository;
-        this.settlementRepository = settlementRepository;
-        this.roundUpService = roundUpService;
+        this(expenseRepository, settlementRepository, roundUpService, (PaymentVerificationRepository) null);
+    }
+
+    public DebtSimplificationService(ExpenseRepository expenseRepository,
+                                     DebtSettlementRepository settlementRepository,
+                                     RoundUpService roundUpService,
+                                     EntityManager entityManager) {
+        this(expenseRepository, settlementRepository, roundUpService, (PaymentVerificationRepository) null);
+        this.entityManager = entityManager;
+    }
+
+    public DebtSimplificationService(ExpenseRepository expenseRepository,
+                                     DebtSettlementRepository settlementRepository,
+                                     RoundUpService roundUpService,
+                                     EntityManager entityManager,
+                                     PaymentVerificationRepository verificationRepository) {
+        this(expenseRepository, settlementRepository, roundUpService, verificationRepository);
+        this.entityManager = entityManager;
+    }
+
+    /**
+     * Acquires a PostgreSQL transaction-scoped advisory lock on the group ID (hashtext(groupId)).
+     * Serializes concurrent settlement operations for this group until the transaction commits or rolls back.
+     */
+    public void acquireGroupLock(String groupId) {
+        if (groupId == null || groupId.isBlank() || entityManager == null) {
+            return;
+        }
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtext(:gid))")
+                .setParameter("gid", groupId)
+                .getSingleResult();
     }
 
     public DebtOverview getOverview(String groupId, List<String> members) {
@@ -71,6 +118,7 @@ public class DebtSimplificationService {
     @Transactional
     public DebtSettlement recordPayment(String groupId, String fromUserId, String toUserId,
                                         BigDecimal amount, String recordedByUserId) {
+        acquireGroupLock(groupId);
         if (fromUserId == null || toUserId == null || fromUserId.equals(toUserId)) {
             throw new IllegalArgumentException("Choose two different members for the payment.");
         }
@@ -103,6 +151,7 @@ public class DebtSimplificationService {
     // Returns the payments that were recorded.
     @Transactional
     public List<DebtSettlement> settleAll(String groupId, List<String> members, String recordedByUserId) {
+        acquireGroupLock(groupId);
         List<DebtSettlement> recorded = new ArrayList<>();
         for (DebtEdge p : getOverview(groupId, members).getSimplifiedPayments()) {
             recorded.add(saveSettlement(groupId, p.getFromUserId(), p.getToUserId(),
@@ -115,6 +164,7 @@ public class DebtSimplificationService {
     // Only the most recent payment can be undone, so earlier history stays consistent.
     @Transactional
     public DebtSettlement undoPayment(String groupId, Long settlementId) {
+        acquireGroupLock(groupId);
         List<DebtSettlement> all = settlementRepository.findByGroupIdOrderBySettledAtDesc(groupId);
         if (all.isEmpty()) {
             throw new IllegalStateException("There are no payments to undo.");
@@ -122,6 +172,10 @@ public class DebtSimplificationService {
         DebtSettlement latest = latestOf(all);
         if (!latest.getId().equals(settlementId)) {
             throw new IllegalStateException("Only the most recent payment can be undone.");
+        }
+        if (verificationRepository != null && verificationRepository.existsByLinkedSettlementId(latest.getId())) {
+            throw new IllegalStateException("Cannot undo payment settlement #" + latest.getId()
+                    + ": This payment is linked to a confirmed payment verification. Undoing verified payments is not permitted.");
         }
         roundUpService.removeForSettlement(latest.getId());
         settlementRepository.delete(latest);

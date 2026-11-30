@@ -14,6 +14,7 @@
         <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
         <nav class="tabs" aria-label="Chipin features">
             <a th:href="@{/debts(currentUser=${currentUser})}" class="tab active">Debts</a>
+            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
             <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
             <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
             <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
@@ -110,13 +111,17 @@
                         <strong th:text="${p.toUserId}">Mufliha</strong>
                     </span>
                     <span class="pay-amount" th:text="'৳' + ${p.amount}">৳510.00</span>
-                    <form th:action="@{/debts/settle}" method="post">
-                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                        <input type="hidden" name="fromUserId" th:value="${p.fromUserId}"/>
-                        <input type="hidden" name="toUserId" th:value="${p.toUserId}"/>
-                        <input type="hidden" name="amount" th:value="${p.amount}"/>
-                        <button type="submit" class="btn btn-secondary btn-small">Mark as paid</button>
-                    </form>
+                    <div style="display: flex; gap: 6px;">
+                        <a th:href="@{/verifications(currentUser=${currentUser},prefillFrom=${p.fromUserId},prefillTo=${p.toUserId},prefillAmount=${p.amount})}"
+                           class="btn btn-secondary btn-small" style="text-decoration:none;">Verify payment</a>
+                        <form th:action="@{/debts/settle}" method="post">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                            <input type="hidden" name="fromUserId" th:value="${p.fromUserId}"/>
+                            <input type="hidden" name="toUserId" th:value="${p.toUserId}"/>
+                            <input type="hidden" name="amount" th:value="${p.amount}"/>
+                            <button type="submit" class="btn btn-small" style="background:#e2e8f0; color:#334155;">Mark as paid</button>
+                        </form>
+                    </div>
                 </li>
             </ul>
         </div>
