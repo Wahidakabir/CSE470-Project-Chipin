@@ -7,6 +7,7 @@ import com.chipin.chipin.model.DebtSettlement;
 import com.chipin.chipin.model.Expense;
 import com.chipin.chipin.repository.DebtSettlementRepository;
 import com.chipin.chipin.repository.ExpenseRepository;
+import com.chipin.chipin.repository.PaymentVerificationRepository;
 import com.chipin.chipin.repository.RoundUpSavingRepository;
 import com.chipin.chipin.repository.RoundUpSettingsRepository;
 import com.chipin.chipin.service.DebtSimplificationService;
@@ -29,11 +30,12 @@ class DebtSimplificationServiceTest {
     private static final List<String> MEMBERS = List.of("Afifa", "Mufliha", "Musarrat", "Sayma");
 
     private final ExpenseRepository expenses = InMemoryRepository.create(ExpenseRepository.class);
+    private final DebtSettlementRepository settlements = InMemoryRepository.create(DebtSettlementRepository.class);
     private final RoundUpService roundUp = new RoundUpService(
             InMemoryRepository.create(RoundUpSettingsRepository.class),
             InMemoryRepository.create(RoundUpSavingRepository.class));
     private final DebtSimplificationService service = new DebtSimplificationService(
-            expenses, InMemoryRepository.create(DebtSettlementRepository.class), roundUp);
+            expenses, settlements, roundUp);
 
     private static BigDecimal bd(String v) { return new BigDecimal(v); }
 
@@ -173,5 +175,53 @@ class DebtSimplificationServiceTest {
 
         assertEquals(second.getId(), service.undoablePaymentId(GROUP));
         assertThrows(IllegalStateException.class, () -> service.undoPayment(GROUP, first.getId()));
+    }
+
+    @Test
+    void undoPayment_linkedToPaymentVerification_rejectedAndNothingDeleted() {
+        PaymentVerificationRepository verificationRepo = org.mockito.Mockito.mock(PaymentVerificationRepository.class);
+        DebtSimplificationService serviceWithVerifications = new DebtSimplificationService(
+                expenses, settlements, roundUp, verificationRepo);
+
+        expense("Mufliha", "Itemized Bill", "APPROVED", "Afifa", 237.0);
+        DebtSettlement payment = serviceWithVerifications.recordPayment(GROUP, "Afifa", "Mufliha", bd("237"), "Afifa");
+
+        // Simulate payment verification linking to this settlement ID
+        org.mockito.Mockito.when(verificationRepo.existsByLinkedSettlementId(payment.getId())).thenReturn(true);
+
+        // Attempt undo must be rejected
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> serviceWithVerifications.undoPayment(GROUP, payment.getId()));
+        assertTrue(ex.getMessage().contains("linked to a confirmed payment verification"));
+
+        // Verify settlement row is NOT deleted
+        assertEquals(1, settlements.findByGroupIdOrderBySettledAtDesc(GROUP).size());
+        assertEquals(payment.getId(), settlements.findByGroupIdOrderBySettledAtDesc(GROUP).get(0).getId());
+
+        // Verify round-up saving is NOT deleted
+        assertTrue(roundUp.findForSettlement(payment.getId()).isPresent());
+    }
+
+    @Test
+    void undoPayment_ordinarySettlement_notLinked_canBeUndone() {
+        PaymentVerificationRepository verificationRepo = org.mockito.Mockito.mock(PaymentVerificationRepository.class);
+        DebtSimplificationService serviceWithVerifications = new DebtSimplificationService(
+                expenses, settlements, roundUp, verificationRepo);
+
+        expense("Mufliha", "Itemized Bill", "APPROVED", "Afifa", 237.0);
+        DebtSettlement payment = serviceWithVerifications.recordPayment(GROUP, "Afifa", "Mufliha", bd("237"), "Afifa");
+
+        // Ordinary settlement: not linked to any verification
+        org.mockito.Mockito.when(verificationRepo.existsByLinkedSettlementId(payment.getId())).thenReturn(false);
+
+        DebtSettlement undone = serviceWithVerifications.undoPayment(GROUP, payment.getId());
+        assertNotNull(undone);
+        assertEquals(payment.getId(), undone.getId());
+
+        // Verify settlement row was deleted
+        assertEquals(0, settlements.findByGroupIdOrderBySettledAtDesc(GROUP).size());
+
+        // Verify round-up saving was removed
+        assertFalse(roundUp.findForSettlement(payment.getId()).isPresent());
     }
 }

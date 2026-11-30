@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Payment Verification & Receipt Reconciliation</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/debts.css}">
+    <link rel="stylesheet" th:href="@{/css/verifications.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
+            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab active">Payment verification</a>
+            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
+            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
+            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
+            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
+            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
+            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
+            <details class="more">
+                <summary class="tab">Team features</summary>
+                <div class="more-menu">
+                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
+                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
+                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
+                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
+                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
+                </div>
+            </details>
+        </nav>
+        <form method="get" th:action="@{/verifications}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="hero">
+        <div>
+            <h1>Payment Verification & Receipt Reconciliation</h1>
+            <p class="lead">
+                Verify peer-to-peer debt payments with uploaded receipts before updating the shared ledger.
+                <span th:if="${isAdmin}" class="badge badge-info" style="margin-left: 8px;">Admin Mode Active</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- SECTION 1: ACTION NEEDED (Pending for Receiver) -->
+    <section>
+        <h2 class="section-title">
+            Action Needed: Payments Awaiting Your Confirmation
+            <span class="badge badge-warning" th:text="${#lists.size(pendingForMe)}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(pendingForMe)}" class="card">
+            <p class="hint">No pending payment verification requests for you right now.</p>
+        </div>
+
+        <div class="verifications-grid" th:if="${!#lists.isEmpty(pendingForMe)}">
+            <div class="claim-card" th:each="claim : ${pendingForMe}">
+                <div class="claim-header">
+                    <div>
+                        <strong th:text="${claim.fromUserId}">Debtor</strong> claims paying you
+                        <span class="claim-amount" th:text="${claim.amountFormatted}">৳0.00</span>
+                    </div>
+                    <span class="badge" th:classappend="${claim.statusBadgeClass}" th:text="${claim.statusName}">PENDING</span>
+                </div>
+
+                <div class="claim-details">
+                    <div>Payment Date: <strong th:text="${claim.paymentDateFormatted}"></strong></div>
+                    <div>Method: <strong th:text="${claim.paymentMethod}"></strong></div>
+                    <div th:if="${claim.transactionReference != null && !claim.transactionReference.isEmpty()}">
+                        Ref / TrxID: <strong th:text="${claim.transactionReference}"></strong>
+                    </div>
+                    <div th:if="${claim.notes != null && !claim.notes.isEmpty()}">
+                        Notes: <strong th:text="${claim.notes}"></strong>
+                    </div>
+                    <div>Submitted: <span th:text="${claim.createdAtFormatted}"></span></div>
+                </div>
+
+                <!-- Evidence Preview Link -->
+                <div class="evidence-thumb-container">
+                    <span>Evidence Document:</span>
+                    <a th:href="@{/verifications/{id}/evidence(id=${claim.id}, currentUser=${currentUser})}"
+                       target="_blank" class="evidence-btn">
+                        📎 View <span th:text="${claim.fileType}"></span> (<span th:text="${claim.originalFileName}"></span>)
+                    </a>
+                </div>
+
+                <!-- Receiver Actions -->
+                <div class="claim-actions" th:if="${claim.canConfirm}">
+                    <form th:action="@{/verifications/{id}/confirm(id=${claim.id})}" method="post" style="display:inline;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <button type="submit" class="btn btn-primary btn-small">Confirm & Update Ledger</button>
+                    </form>
+
+                    <!-- Reject Form -->
+                    <form th:action="@{/verifications/{id}/reject(id=${claim.id})}" method="post" style="display:inline; flex-grow: 1;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" name="rejectionReason" maxlength="255" placeholder="Reason for rejection (e.g. Not received)" required style="flex-grow: 1; padding: 4px 8px; font-size: 0.85rem;"/>
+                            <button type="submit" class="btn btn-danger btn-small">Reject Claim</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: SUBMIT PAYMENT CLAIM FORM -->
+    <section style="margin-top: 32px;">
+        <h2 class="section-title">Submit Payment Verification Claim</h2>
+        <div class="card">
+            <p class="caption" style="margin-bottom: 16px;">
+                Mark a debt as paid and upload proof of payment (screenshot or receipt). The creditor will be notified to confirm before the ledger updates.
+            </p>
+
+            <form th:action="@{/verifications/submit}" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                <input type="hidden" name="fromUserId" th:value="${currentUser}"/>
+
+                <div class="form-grid-verification">
+                    <div>
+                        <label for="toUserId">Payee / Creditor</label>
+                        <select id="toUserId" name="toUserId" required class="input">
+                            <option value="">-- Choose Creditor --</option>
+                            <option th:each="m : ${members}"
+                                    th:if="${m != currentUser}"
+                                    th:value="${m}"
+                                    th:text="${m}"
+                                    th:selected="${m == prefillTo}"></option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="amount">Payment Amount (BDT)</label>
+                        <input type="number" id="amount" name="amount" step="0.01" min="0.01"
+                               th:value="${prefillAmount}" placeholder="e.g. 500.00" required class="input"/>
+                    </div>
+
+                    <div>
+                        <label for="paymentDate">Payment Date</label>
+                        <input type="date" id="paymentDate" name="paymentDate"
+                               th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" required class="input"/>
+                    </div>
+
+                    <div>
+                        <label for="paymentMethod">Payment Method</label>
+                        <select id="paymentMethod" name="paymentMethod" required class="input">
+                            <option value="bKash">bKash</option>
+                            <option value="Nagad">Nagad</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="transactionReference">Transaction Reference / TrxID (Optional)</label>
+                        <input type="text" id="transactionReference" name="transactionReference" maxlength="255" placeholder="e.g. 9J28DA..." class="input"/>
+                    </div>
+
+                    <div>
+                        <label for="file">Evidence File (JPG, PNG, WEBP, PDF - max 5MB)</label>
+                        <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required class="input"/>
+                    </div>
+
+                    <div class="full-width">
+                        <label for="notes">Notes / Item Details (Optional)</label>
+                        <input type="text" id="notes" name="notes" maxlength="255" placeholder="e.g. Cleared my share for Dinner" class="input"/>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <button type="submit" class="btn btn-primary">Submit Verification Request</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- SECTION 3: MY SUBMITTED CLAIMS -->
+    <section style="margin-top: 32px;">
+        <h2 class="section-title">My Submitted Payment Claims</h2>
+        <div th:if="${#lists.isEmpty(myClaims)}" class="card">
+            <p class="hint">You have not submitted any payment verification requests yet.</p>
+        </div>
+
+        <div class="verifications-grid" th:if="${!#lists.isEmpty(myClaims)}">
+            <div class="claim-card" th:each="c : ${myClaims}">
+                <div class="claim-header">
+                    <div>
+                        Claimed payment to <strong th:text="${c.toUserId}">Creditor</strong>:
+                        <span class="claim-amount" th:text="${c.amountFormatted}">৳0.00</span>
+                    </div>
+                    <span class="badge" th:classappend="${c.statusBadgeClass}" th:text="${c.statusName}">PENDING</span>
+                </div>
+
+                <div class="claim-details">
+                    <div>Paid on: <strong th:text="${c.paymentDateFormatted}"></strong> via <span th:text="${c.paymentMethod}"></span></div>
+                    <div th:if="${c.transactionReference != null && !c.transactionReference.isEmpty()}">
+                        Ref: <span th:text="${c.transactionReference}"></span>
+                    </div>
+                    <div>Submitted: <span th:text="${c.createdAtFormatted}"></span></div>
+                    <div th:if="${c.verifiedAt != null}">
+                        Decision at: <span th:text="${c.verifiedAtFormatted}"></span>
+                    </div>
+                </div>
+
+                <!-- Rejection Alert & Dispute Form -->
+                <div class="rejection-box" th:if="${c.rejectionReason != null && !c.rejectionReason.isEmpty()}">
+                    <strong>Rejection Reason from <span th:text="${c.toUserId}"></span>:</strong>
+                    <p th:text="${c.rejectionReason}" style="margin: 4px 0 0 0;"></p>
+                </div>
+
+                <div class="dispute-box" th:if="${c.disputeReason != null && !c.disputeReason.isEmpty()}">
+                    <strong>Dispute Statement:</strong>
+                    <p th:text="${c.disputeReason}" style="margin: 4px 0 0 0;"></p>
+                </div>
+
+                <div class="admin-box" th:if="${c.adminNote != null && !c.adminNote.isEmpty()}">
+                    <strong>Administrator Review Note (<span th:text="${c.reviewedByAdminId}"></span>):</strong>
+                    <p th:text="${c.adminNote}" style="margin: 4px 0 0 0;"></p>
+                </div>
+
+                <div class="evidence-thumb-container">
+                    <a th:href="@{/verifications/{id}/evidence(id=${c.id}, currentUser=${currentUser})}"
+                       target="_blank" class="evidence-btn">
+                        📎 View Uploaded Evidence (<span th:text="${c.originalFileName}"></span>)
+                    </a>
+                </div>
+
+                <!-- Debtor can dispute if rejected -->
+                <div class="claim-actions" th:if="${c.canDispute}">
+                    <form th:action="@{/verifications/{id}/dispute(id=${c.id})}" method="post" style="display:flex; width: 100%; gap: 8px;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <input type="text" name="disputeReason" maxlength="255" placeholder="Provide statement to dispute rejection..." required style="flex-grow: 1; padding: 4px 8px; font-size: 0.85rem;"/>
+                        <button type="submit" class="btn btn-secondary btn-small">Dispute Rejection</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: ADMIN DISPUTE CENTER (Admin Only) -->
+    <section style="margin-top: 32px;" th:if="${isAdmin}">
+        <h2 class="section-title">
+            🛡️ Administrator Dispute Review Center
+            <span class="badge badge-info" th:text="${#lists.size(disputedClaims)}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(disputedClaims)}" class="card">
+            <p class="hint">No disputed claims awaiting administrator resolution.</p>
+        </div>
+
+        <div class="verifications-grid" th:if="${!#lists.isEmpty(disputedClaims)}">
+            <div class="claim-card" th:each="d : ${disputedClaims}">
+                <div class="claim-header">
+                    <div>
+                        Dispute: <strong th:text="${d.fromUserId}">Debtor</strong> claims paying
+                        <strong th:text="${d.toUserId}">Creditor</strong>
+                        <span class="claim-amount" th:text="${d.amountFormatted}">৳0.00</span>
+                    </div>
+                    <span class="badge badge-info">DISPUTED</span>
+                </div>
+
+                <div class="claim-details">
+                    <div>Date: <span th:text="${d.paymentDateFormatted}"></span></div>
+                    <div>Method: <span th:text="${d.paymentMethod}"></span></div>
+                    <div th:if="${d.transactionReference != null}">Ref: <span th:text="${d.transactionReference}"></span></div>
+                </div>
+
+                <div class="rejection-box">
+                    <strong>Creditor Rejection Reason:</strong>
+                    <p th:text="${d.rejectionReason}"></p>
+                </div>
+
+                <div class="dispute-box">
+                    <strong>Debtor Dispute Statement:</strong>
+                    <p th:text="${d.disputeReason}"></p>
+                </div>
+
+                <div class="evidence-thumb-container">
+                    <a th:href="@{/verifications/{id}/evidence(id=${d.id}, currentUser=${currentUser})}"
+                       target="_blank" class="evidence-btn">
+                        📎 Inspect Payment Evidence (<span th:text="${d.originalFileName}"></span>)
+                    </a>
+                </div>
+
+                <div class="claim-actions">
+                    <form th:action="@{/verifications/{id}/admin-resolve(id=${d.id})}" method="post" style="width: 100%;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <div style="margin-bottom: 8px;">
+                            <input type="text" name="adminNote" maxlength="255" placeholder="Administrator review finding / justification..." required style="width: 100%; padding: 6px; font-size: 0.9rem;"/>
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="submit" name="decision" value="CONFIRM" class="btn btn-primary btn-small">
+                                Overrule & Confirm Payment (Update Ledger)
+                            </button>
+                            <button type="submit" name="decision" value="REJECT" class="btn btn-danger btn-small">
+                                Uphold Rejection (Ledger Unchanged)
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 5: VERIFICATION AUDIT HISTORY -->
+    <section style="margin-top: 32px;">
+        <h2 class="section-title">Reconciliation & Audit History</h2>
+        <div class="card">
+            <p th:if="${#lists.isEmpty(allHistory)}" class="hint">No payment verification history recorded yet.</p>
+            <table class="data-table" th:if="${!#lists.isEmpty(allHistory)}">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Debtor</th>
+                    <th>Creditor</th>
+                    <th class="num">Amount</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Settlement ID</th>
+                    <th>Audit Note</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="h : ${allHistory}">
+                    <td th:text="'#' + ${h.id}"></td>
+                    <td><strong th:text="${h.fromUserId}"></strong></td>
+                    <td><strong th:text="${h.toUserId}"></strong></td>
+                    <td class="num" th:text="${h.amountFormatted}"></td>
+                    <td th:text="${h.paymentDateFormatted}"></td>
+                    <td><span class="badge" th:classappend="${h.statusBadgeClass}" th:text="${h.statusName}"></span></td>
+                    <td>
+                        <span th:if="${h.linkedSettlementId != null}" th:text="'Settlement #' + ${h.linkedSettlementId}"></span>
+                        <span th:if="${h.linkedSettlementId == null}">-</span>
+                    </td>
+                    <td>
+                        <span th:if="${h.rejectionReason != null}" th:text="'Rejected: ' + ${h.rejectionReason}"></span>
+                        <span th:if="${h.adminNote != null}" th:text="'Admin: ' + ${h.adminNote}"></span>
+                        <span th:if="${h.rejectionReason == null && h.adminNote == null}">-</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>
