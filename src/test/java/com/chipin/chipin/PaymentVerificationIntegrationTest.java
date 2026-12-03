@@ -295,7 +295,7 @@ class PaymentVerificationIntegrationTest {
 
         // Query outside both transactions: exactly one holds activeClaimKey
         long activeKeysCount = verificationRepository.findAll().stream()
-                .filter(v -> "group_01:Afifa:Mufliha".equals(v.getActiveClaimKey()))
+                .filter(v -> "group_01:afifa:mufliha".equals(v.getActiveClaimKey()))
                 .count();
 
         assertEquals(1L, activeKeysCount, "Exactly ONE record may hold the activeClaimKey in PostgreSQL");
