@@ -39,6 +39,7 @@ public class PaymentVerificationResponseDTO {
     private String adminNote;
     private String reviewedByAdminId;
     private Long linkedSettlementId;
+    private Long installmentItemId;
 
     private LocalDateTime createdAt;
     private String createdAtFormatted;
@@ -101,6 +102,7 @@ public class PaymentVerificationResponseDTO {
         dto.adminNote = pv.getAdminNote();
         dto.reviewedByAdminId = pv.getReviewedByAdminId();
         dto.linkedSettlementId = pv.getLinkedSettlementId();
+        dto.installmentItemId = pv.getInstallmentItemId();
 
         dto.createdAt = pv.getCreatedAt();
         dto.createdAtFormatted = pv.getCreatedAt() != null ? pv.getCreatedAt().format(TIME_FMT) : "";
@@ -143,6 +145,7 @@ public class PaymentVerificationResponseDTO {
     public String getAdminNote() { return adminNote; }
     public String getReviewedByAdminId() { return reviewedByAdminId; }
     public Long getLinkedSettlementId() { return linkedSettlementId; }
+    public Long getInstallmentItemId() { return installmentItemId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getCreatedAtFormatted() { return createdAtFormatted; }
     public LocalDateTime getVerifiedAt() { return verifiedAt; }
