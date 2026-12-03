@@ -78,6 +78,9 @@ public class PaymentVerification {
 
     private Long linkedSettlementId; // Links to DebtSettlement.id once confirmed
 
+    @Column(name = "installment_item_id")
+    private Long installmentItemId; // Optional link to Feature 13 InstallmentScheduleItem.id
+
     /**
      * Managed unique active key. Populated when status is PENDING or DISPUTED:
      * groupId + ":" + fromUserId + ":" + toUserId.
@@ -150,6 +153,9 @@ public class PaymentVerification {
 
     public Long getLinkedSettlementId() { return linkedSettlementId; }
     public void setLinkedSettlementId(Long linkedSettlementId) { this.linkedSettlementId = linkedSettlementId; }
+
+    public Long getInstallmentItemId() { return installmentItemId; }
+    public void setInstallmentItemId(Long installmentItemId) { this.installmentItemId = installmentItemId; }
 
     public String getActiveClaimKey() { return activeClaimKey; }
     public void setActiveClaimKey(String activeClaimKey) { this.activeClaimKey = activeClaimKey; }

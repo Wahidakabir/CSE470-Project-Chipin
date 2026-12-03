@@ -15,6 +15,7 @@
         <nav class="tabs" aria-label="Chipin features">
             <a th:href="@{/debts(currentUser=${currentUser})}" class="tab active">Debts</a>
             <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
+            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
             <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
             <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
             <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
@@ -114,6 +115,8 @@
                     <div style="display: flex; gap: 6px;">
                         <a th:href="@{/verifications(currentUser=${currentUser},prefillFrom=${p.fromUserId},prefillTo=${p.toUserId},prefillAmount=${p.amount})}"
                            class="btn btn-secondary btn-small" style="text-decoration:none;">Verify payment</a>
+                        <a th:href="@{/installments(currentUser=${currentUser},prefillTo=${p.toUserId},prefillAmount=${p.amount})}"
+                           class="btn btn-secondary btn-small" style="text-decoration:none;">Installments</a>
                         <form th:action="@{/debts/settle}" method="post">
                             <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                             <input type="hidden" name="fromUserId" th:value="${p.fromUserId}"/>

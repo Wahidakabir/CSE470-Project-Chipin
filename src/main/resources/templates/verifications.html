@@ -16,6 +16,7 @@
         <nav class="tabs" aria-label="Chipin features">
             <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
             <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab active">Payment verification</a>
+            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
             <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
             <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
             <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>

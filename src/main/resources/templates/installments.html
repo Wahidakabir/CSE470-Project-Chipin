@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Installment Repayment Plans</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/debts.css}">
+    <link rel="stylesheet" th:href="@{/css/installments.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
+            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
+            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab active">Installments</a>
+            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
+            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
+            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
+            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
+            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
+            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
+            <details class="more">
+                <summary class="tab">Team features</summary>
+                <div class="more-menu">
+                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
+                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
+                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
+                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
+                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
+                </div>
+            </details>
+        </nav>
+        <form method="get" th:action="@{/installments}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="hero">
+        <div>
+            <h1>Installment-Based Debt Repayment</h1>
+            <p class="lead">
+                Split large debts into agreed scheduled installments. Every installment is paid and verified through
+                Payment Verification before updating the shared debt ledger.
+            </p>
+        </div>
+    </section>
+
+    <!-- SECTION 1: CREDITOR APPROVAL REQUESTS -->
+    <section>
+        <h2 class="section-title">
+            Pending Plan Approvals for You
+            <span class="badge badge-warning" th:text="${#lists.size(pendingForCreditor)}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(pendingForCreditor)}" class="card">
+            <p class="hint">No pending installment plan requests awaiting your approval.</p>
+        </div>
+
+        <div class="installments-grid" th:if="${!#lists.isEmpty(pendingForCreditor)}">
+            <div class="plan-card" th:each="plan : ${pendingForCreditor}">
+                <div class="plan-header">
+                    <div>
+                        <strong th:text="${plan.fromUserId}">Debtor</strong> proposes paying you
+                        <strong th:text="${plan.totalDebtFormatted}">৳0.00</strong>
+                        in <strong th:text="${plan.proposedInstallmentFormatted}">৳0.00</strong> installments
+                    </div>
+                    <span class="badge" th:classappend="${plan.statusBadgeClass}" th:text="${plan.statusName}">PENDING_APPROVAL</span>
+                </div>
+
+                <div class="plan-metrics">
+                    <div>
+                        <span class="plan-metric-label">Authoritative Debt</span>
+                        <span class="plan-metric-value" th:text="${plan.remainingBalanceFormatted}">৳0.00</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">Installment Amount</span>
+                        <span class="plan-metric-value" th:text="${plan.proposedInstallmentFormatted}">৳0.00</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">Frequency</span>
+                        <span class="plan-metric-value" th:text="${plan.frequencyName}">MONTHLY</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">First Due Date</span>
+                        <span class="plan-metric-value" th:text="${plan.firstDueDateFormatted}">Date</span>
+                    </div>
+                </div>
+
+                <div class="note-box" th:if="${plan.note != null}">
+                    <strong>Debtor Note:</strong> <span th:text="${plan.note}"></span>
+                </div>
+
+                <div class="plan-actions" th:if="${plan.canApprove}">
+                    <form th:action="@{/installments/{id}/approve(id=${plan.id})}" method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <input type="text" name="decisionNote" maxlength="255" placeholder="Optional approval note"/>
+                        <button type="submit" class="btn btn-primary btn-small">Approve &amp; Generate Schedule</button>
+                    </form>
+
+                    <form th:action="@{/installments/{id}/reject(id=${plan.id})}" method="post" style="display:flex; gap:8px; flex-wrap:wrap; flex:1;">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <input type="text" name="decisionNote" maxlength="255" placeholder="Rejection reason (optional)" style="flex:1;"/>
+                        <button type="submit" class="btn btn-danger btn-small">Reject Plan</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: REQUEST INSTALLMENT PLAN -->
+    <section style="margin-top: 28px;">
+        <h2 class="section-title">Request an Installment Repayment Plan</h2>
+        <div class="card">
+            <p class="subtitle" style="margin-bottom: 14px;">
+                The server validates your actual outstanding debt in the ledger before accepting the plan.
+            </p>
+            <form th:action="@{/installments/request}" th:object="${planForm}" method="post">
+                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                <input type="hidden" name="fromUserId" th:value="${currentUser}"/>
+
+                <div class="form-grid-installment">
+                    <div class="form-group">
+                        <label for="toUserId">Creditor (Who You Owe)</label>
+                        <select id="toUserId" th:field="*{toUserId}" required>
+                            <option value="">-- Choose Creditor --</option>
+                            <option th:each="m : ${members}"
+                                    th:if="${m != currentUser}"
+                                    th:value="${m}"
+                                    th:text="${m}"></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="totalDebtAmount">Total Debt Reference (BDT)</label>
+                        <input id="totalDebtAmount" type="number" step="0.01" min="0.01"
+                               th:field="*{totalDebtAmount}" placeholder="e.g. 3000.00"/>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="proposedInstallmentAmount">Proposed Installment Amount (BDT)</label>
+                        <input id="proposedInstallmentAmount" type="number" step="0.01" min="0.01"
+                               th:field="*{proposedInstallmentAmount}" placeholder="e.g. 1000.00" required/>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="frequency">Frequency</label>
+                        <select id="frequency" th:field="*{frequency}" required>
+                            <option th:each="f : ${frequencies}" th:value="${f}" th:text="${f}"></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="firstDueDate">First Due Date</label>
+                        <input id="firstDueDate" type="date" th:field="*{firstDueDate}" required/>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="note">Repayment Note (Optional)</label>
+                        <input id="note" type="text" maxlength="255" th:field="*{note}"
+                               placeholder="e.g. Will pay ৳1,000 monthly starting next month"/>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <button type="submit" class="btn btn-primary">Submit Installment Plan Request</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- MY PENDING REQUESTS -->
+    <section th:if="${!#lists.isEmpty(myPendingRequests)}" style="margin-top: 28px;">
+        <h2 class="section-title">Your Pending Requests</h2>
+        <div class="installments-grid">
+            <div class="plan-card" th:each="plan : ${myPendingRequests}">
+                <div class="plan-header">
+                    <div>
+                        Plan #<span th:text="${plan.id}">1</span> to <strong th:text="${plan.toUserId}">Creditor</strong>
+                        — <span th:text="${plan.totalDebtFormatted}">৳0.00</span>
+                        (<span th:text="${plan.proposedInstallmentFormatted}">৳0.00</span> / <span th:text="${plan.frequencyName}">MONTHLY</span>)
+                    </div>
+                    <span class="badge" th:classappend="${plan.statusBadgeClass}" th:text="${plan.statusName}">PENDING_APPROVAL</span>
+                </div>
+                <div class="plan-actions" th:if="${plan.canCancel}">
+                    <form th:action="@{/installments/{id}/cancel(id=${plan.id})}" method="post">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <button type="submit" class="btn btn-danger btn-small">Cancel Request</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 3: ACTIVE REPAYMENT SCHEDULES -->
+    <section style="margin-top: 28px;">
+        <h2 class="section-title">
+            Active Installment Schedules
+            <span class="badge badge-info" th:text="${#lists.size(activePlans)}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(activePlans)}" class="card">
+            <p class="hint">No active installment schedules right now.</p>
+        </div>
+
+        <div class="installments-grid" th:if="${!#lists.isEmpty(activePlans)}">
+            <div class="plan-card" th:each="plan : ${activePlans}">
+                <div class="plan-header">
+                    <div>
+                        <strong>Plan #<span th:text="${plan.id}">1</span></strong>:
+                        <strong th:text="${plan.fromUserId}">Debtor</strong> &rarr; <strong th:text="${plan.toUserId}">Creditor</strong>
+                    </div>
+                    <span class="badge" th:classappend="${plan.statusBadgeClass}" th:text="${plan.statusName}">ACTIVE</span>
+                </div>
+
+                <div class="plan-metrics">
+                    <div>
+                        <span class="plan-metric-label">Authoritative Remaining Debt</span>
+                        <span class="plan-metric-value" th:text="${plan.remainingBalanceFormatted}">৳0.00</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">Verified Paid Total</span>
+                        <span class="plan-metric-value" th:text="${plan.verifiedPaidFormatted}">৳0.00</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">Original Plan Snapshot</span>
+                        <span class="plan-metric-value" th:text="${plan.totalDebtFormatted}">৳0.00</span>
+                    </div>
+                    <div>
+                        <span class="plan-metric-label">Installments Settled</span>
+                        <span class="plan-metric-value" th:text="${plan.paidInstallmentsCount + ' / ' + plan.totalInstallmentsCount}">0 / 0</span>
+                    </div>
+                </div>
+
+                <div class="warn-box" th:if="${plan.extraDebtRemaining}">
+                    All originally scheduled installments are settled, but <strong th:text="${plan.remainingBalanceFormatted}">৳0.00</strong>
+                    remains owed in the group ledger. The plan stays active until the actual balance reaches zero.
+                </div>
+
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Due Date</th>
+                        <th class="num">Scheduled</th>
+                        <th class="num">Verified Paid</th>
+                        <th>Status</th>
+                        <th>Verification / Action</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${plan.scheduleItems}">
+                        <td th:text="${item.installmentNumber}">1</td>
+                        <td th:text="${item.dueDateFormatted}">01 Jan 2027</td>
+                        <td class="num" th:text="${item.scheduledAmountFormatted}">৳1000.00</td>
+                        <td class="num" th:text="${item.paidAmountFormatted}">৳0.00</td>
+                        <td>
+                            <span class="badge" th:classappend="${item.statusBadgeClass}" th:text="${item.statusName}">PENDING</span>
+                        </td>
+                        <td>
+                            <div th:if="${item.linkedVerificationId != null}" class="meta">
+                                Claim #<span th:text="${item.linkedVerificationId}"></span>
+                                (<span th:text="${item.linkedVerificationStatusName}"></span>)
+                                <span th:if="${item.linkedSettlementId != null}"
+                                      th:text="' · Settlement #' + ${item.linkedSettlementId}"></span>
+                            </div>
+
+                            <!-- Creditor quick-review when linked verification is PENDING -->
+                            <div th:if="${item.canReviewVerification}" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                                <form th:action="@{/installments/verifications/{vid}/confirm(vid=${item.linkedVerificationId})}" method="post">
+                                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                                    <button type="submit" class="btn btn-primary btn-small">Confirm Payment</button>
+                                </form>
+                                <form th:action="@{/installments/verifications/{vid}/reject(vid=${item.linkedVerificationId})}" method="post" style="display:flex; gap:4px;">
+                                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                                    <input type="text" name="rejectionReason" maxlength="255" placeholder="Rejection reason" required style="padding:4px 6px; font-size:0.8rem;"/>
+                                    <button type="submit" class="btn btn-danger btn-small">Reject</button>
+                                </form>
+                            </div>
+
+                            <!-- Debtor payment + evidence submission -->
+                            <form th:if="${item.canPay}"
+                                  th:action="@{/installments/{pid}/items/{iid}/pay(pid=${plan.id}, iid=${item.id})}"
+                                  method="post" enctype="multipart/form-data" class="pay-inline-form">
+                                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                                <input type="number" name="amount" step="0.01" min="0.01"
+                                       th:value="${item.scheduledAmount}" title="Pay scheduled amount or full remaining balance for early payoff" required/>
+                                <input type="date" name="paymentDate"
+                                       th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" required/>
+                                <select name="paymentMethod" required>
+                                    <option value="bKash">bKash</option>
+                                    <option value="Nagad">Nagad</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Cash">Cash</option>
+                                </select>
+                                <input type="text" name="transactionReference" maxlength="255" placeholder="TrxID (optional)"/>
+                                <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required/>
+                                <button type="submit" class="btn btn-primary btn-small">Submit Payment Proof</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+
+                <div th:if="${plan.canSubmitExtraPayment}" style="margin-top: 12px;">
+                    <strong>Pay Remaining Ledger Balance (<span th:text="${plan.remainingBalanceFormatted}"></span>):</strong>
+                    <form th:action="@{/installments/{pid}/pay-remaining(pid=${plan.id})}"
+                          method="post" enctype="multipart/form-data" class="pay-inline-form">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <input type="number" name="amount" step="0.01" min="0.01" th:value="${plan.remainingBalance}" required/>
+                        <input type="date" name="paymentDate" th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" required/>
+                        <select name="paymentMethod" required>
+                            <option value="bKash">bKash</option>
+                            <option value="Nagad">Nagad</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cash">Cash</option>
+                        </select>
+                        <input type="text" name="transactionReference" maxlength="255" placeholder="TrxID (optional)"/>
+                        <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required/>
+                        <button type="submit" class="btn btn-primary btn-small">Submit Remaining Payment Proof</button>
+                    </form>
+                </div>
+
+                <div class="plan-actions" th:if="${plan.canCancel}">
+                    <form th:action="@{/installments/{id}/cancel(id=${plan.id})}" method="post">
+                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                        <button type="submit" class="btn btn-danger btn-small">Cancel Plan</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: COMPLETED & HISTORICAL PLANS -->
+    <section style="margin-top: 28px;">
+        <h2 class="section-title">Completed &amp; Past Plans</h2>
+        <div class="card">
+            <p th:if="${#lists.isEmpty(historyPlans)}" class="hint">No completed, rejected, or cancelled installment plans yet.</p>
+            <table class="data-table" th:if="${!#lists.isEmpty(historyPlans)}">
+                <thead>
+                <tr>
+                    <th>Plan</th>
+                    <th>Debtor &rarr; Creditor</th>
+                    <th class="num">Plan Snapshot</th>
+                    <th class="num">Verified Paid</th>
+                    <th class="num">Remaining Debt</th>
+                    <th>Status</th>
+                    <th>Decision / Completion</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="h : ${historyPlans}">
+                    <td th:text="'#' + ${h.id}">#1</td>
+                    <td><strong th:text="${h.fromUserId}"></strong> &rarr; <strong th:text="${h.toUserId}"></strong></td>
+                    <td class="num" th:text="${h.totalDebtFormatted}">৳0.00</td>
+                    <td class="num" th:text="${h.verifiedPaidFormatted}">৳0.00</td>
+                    <td class="num" th:text="${h.remainingBalanceFormatted}">৳0.00</td>
+                    <td><span class="badge" th:classappend="${h.statusBadgeClass}" th:text="${h.statusName}">COMPLETED</span></td>
+                    <td>
+                        <span th:if="${h.completedAtFormatted != ''}" th:text="'Completed ' + ${h.completedAtFormatted}"></span>
+                        <span th:if="${h.completedAtFormatted == '' && h.decisionNote != null}" th:text="${h.decisionNote}"></span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>

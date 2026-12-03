@@ -9,6 +9,8 @@ import com.chipin.chipin.model.VerificationStatus;
 import com.chipin.chipin.repository.PaymentVerificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,14 +45,37 @@ public class PaymentVerificationService {
     private final PaymentVerificationRepository verificationRepository;
     private final DebtSimplificationService debtService;
     private final VerificationAuthorizationService authService;
+    private final ObjectProvider<PaymentVerificationLifecycleListener> listenerProvider;
+    private final PaymentVerificationLifecycleListener directListener;
     private final Path uploadDir = Paths.get("uploads", "payment_evidence");
 
     public PaymentVerificationService(PaymentVerificationRepository verificationRepository,
                                       DebtSimplificationService debtService,
                                       VerificationAuthorizationService authService) {
+        this(verificationRepository, debtService, authService, (ObjectProvider<PaymentVerificationLifecycleListener>) null);
+    }
+
+    public PaymentVerificationService(PaymentVerificationRepository verificationRepository,
+                                      DebtSimplificationService debtService,
+                                      VerificationAuthorizationService authService,
+                                      PaymentVerificationLifecycleListener directListener) {
         this.verificationRepository = verificationRepository;
         this.debtService = debtService;
         this.authService = authService;
+        this.listenerProvider = null;
+        this.directListener = directListener;
+    }
+
+    @Autowired
+    public PaymentVerificationService(PaymentVerificationRepository verificationRepository,
+                                      DebtSimplificationService debtService,
+                                      VerificationAuthorizationService authService,
+                                      ObjectProvider<PaymentVerificationLifecycleListener> listenerProvider) {
+        this.verificationRepository = verificationRepository;
+        this.debtService = debtService;
+        this.authService = authService;
+        this.listenerProvider = listenerProvider;
+        this.directListener = null;
     }
 
     /**
@@ -67,6 +92,25 @@ public class PaymentVerificationService {
                                                          String transactionReference,
                                                          String notes,
                                                          MultipartFile file) throws IOException {
+        return createVerificationRequest(
+                groupId, fromUserId, toUserId, amount, paymentDate, paymentMethod, transactionReference, notes, file, null
+        );
+    }
+
+    /**
+     * Submits a payment verification claim optionally linked to a Feature 13 installment item.
+     */
+    @Transactional
+    public PaymentVerification createVerificationRequest(String groupId,
+                                                         String fromUserId,
+                                                         String toUserId,
+                                                         BigDecimal amount,
+                                                         LocalDate paymentDate,
+                                                         String paymentMethod,
+                                                         String transactionReference,
+                                                         String notes,
+                                                         MultipartFile file,
+                                                         Long installmentItemId) throws IOException {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Payment verification requires an active database transaction.");
         }
@@ -183,6 +227,7 @@ public class PaymentVerificationService {
         pv.setStatus(VerificationStatus.PENDING);
         pv.setCreatedAt(LocalDateTime.now());
         pv.setActiveClaimKey(canonicalKey);
+        pv.setInstallmentItemId(installmentItemId);
 
         try {
             return verificationRepository.saveAndFlush(pv);
@@ -227,7 +272,9 @@ public class PaymentVerificationService {
         verification.setActiveClaimKey(null); // Release active key
         verification.setVerifiedAt(LocalDateTime.now());
 
-        return verificationRepository.save(verification);
+        PaymentVerification saved = verificationRepository.save(verification);
+        notifyConfirmed(saved);
+        return saved;
     }
 
     /**
@@ -259,7 +306,9 @@ public class PaymentVerificationService {
         verification.setActiveClaimKey(null); // Release active key
         verification.setVerifiedAt(LocalDateTime.now());
 
-        return verificationRepository.save(verification);
+        PaymentVerification saved = verificationRepository.save(verification);
+        notifyRejected(saved);
+        return saved;
     }
 
     /**
@@ -304,7 +353,9 @@ public class PaymentVerificationService {
         verification.setDisputeReason(disputeReason.trim());
 
         try {
-            return verificationRepository.saveAndFlush(verification);
+            PaymentVerification saved = verificationRepository.saveAndFlush(verification);
+            notifyDisputed(saved);
+            return saved;
         } catch (DataIntegrityViolationException ex) {
             if (isExactActiveClaimConstraintViolation(ex)) {
                 throw new ActiveClaimConflictException(
@@ -362,7 +413,40 @@ public class PaymentVerificationService {
         verification.setAdminNote(adminNote.trim());
         verification.setResolvedAt(LocalDateTime.now());
 
-        return verificationRepository.save(verification);
+        PaymentVerification saved = verificationRepository.save(verification);
+        if (saved.getStatus() == VerificationStatus.RESOLVED_CONFIRMED) {
+            notifyConfirmed(saved);
+        } else {
+            notifyRejected(saved);
+        }
+        return saved;
+    }
+
+    private void notifyConfirmed(PaymentVerification verification) {
+        if (directListener != null) {
+            directListener.onVerificationConfirmed(verification);
+        }
+        if (listenerProvider != null) {
+            listenerProvider.orderedStream().forEach(l -> l.onVerificationConfirmed(verification));
+        }
+    }
+
+    private void notifyRejected(PaymentVerification verification) {
+        if (directListener != null) {
+            directListener.onVerificationRejected(verification);
+        }
+        if (listenerProvider != null) {
+            listenerProvider.orderedStream().forEach(l -> l.onVerificationRejected(verification));
+        }
+    }
+
+    private void notifyDisputed(PaymentVerification verification) {
+        if (directListener != null) {
+            directListener.onVerificationDisputed(verification);
+        }
+        if (listenerProvider != null) {
+            listenerProvider.orderedStream().forEach(l -> l.onVerificationDisputed(verification));
+        }
     }
 
     /**
