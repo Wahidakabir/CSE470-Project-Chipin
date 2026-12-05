@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Dashboard</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar dash-bar">
+        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+
+        <div class="menu" id="menu">
+            <button type="button" class="menu-button" id="menuButton" aria-haspopup="true"
+                    aria-expanded="false" aria-controls="menuPanel">
+                Menu
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"/>
+                </svg>
+            </button>
+            <nav class="menu-panel" id="menuPanel" aria-label="All features" hidden>
+                <div class="menu-section" th:each="section : ${sections}">
+                    <h2 class="menu-title" th:text="${section.title}">Settle up</h2>
+                    <a th:each="f : ${section.features}" th:href="${f.path + '?currentUser=' + currentUser}"
+                       th:text="${f.name}">Debt simplification</a>
+                </div>
+            </nav>
+        </div>
+
+        <form method="get" th:action="@{/dashboard}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <section class="hero">
+        <div>
+            <h1><span id="greeting">Hi</span> <span th:text="${currentUser}">Mufliha</span></h1>
+            <p class="lead" th:if="${summary.settledUp}">
+                The group is settled up. Pick a feature below to keep it that way.
+            </p>
+            <p class="lead" th:unless="${summary.settledUp}">
+                The group still has <strong th:text="${summary.paymentsNeeded}">3</strong>
+                <span th:text="${summary.paymentsNeeded == 1} ? 'payment' : 'payments'">payments</span> to make.
+            </p>
+        </div>
+        <div class="stats">
+            <a class="stat" th:href="@{/debts(currentUser=${currentUser})}">
+                <span class="stat-label">Left to settle</span>
+                <span class="stat-value" th:text="'৳' + ${summary.amountToSettle}">৳0.00</span>
+                <span class="stat-go">See debts</span>
+            </a>
+            <a class="stat" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
+                <span class="stat-label">Open reminders</span>
+                <span class="stat-value" th:text="${summary.openReminders}">0</span>
+                <span class="stat-go">See reminders</span>
+            </a>
+            <a class="stat" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
+                <span class="stat-label">Next scheduled run</span>
+                <span class="stat-value" th:if="${summary.nextScheduledRun != null}"
+                      th:text="${#temporals.format(summary.nextScheduledRun, 'dd MMM')}">30 Nov</span>
+                <span class="stat-value" th:if="${summary.nextScheduledRun == null}">None</span>
+                <span class="stat-go">See schedules</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="finder" aria-label="Find a feature">
+        <div class="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="search" placeholder="Find a feature" autocomplete="off"
+                   aria-label="Find a feature">
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Filter by group">
+            <button type="button" class="chip is-on" data-section="all">All</button>
+            <button type="button" class="chip" th:each="section : ${sections}"
+                    th:attr="data-section=${section.title}" th:text="${section.title}">Settle up</button>
+        </div>
+    </section>
+
+    <section class="group" th:each="section : ${sections}" th:attr="data-group=${section.title}">
+        <header class="group-head">
+            <h2 th:text="${section.title}">Settle up</h2>
+            <p th:text="${section.subtitle}">Work out who owes whom.</p>
+        </header>
+        <div class="feature-grid">
+            <a class="feature card" th:each="f : ${section.features}"
+               th:href="${f.path + '?currentUser=' + currentUser}"
+               th:attr="data-search=${#strings.toLowerCase(f.name + ' ' + f.description)}">
+                <span class="feature-badge" th:text="${#strings.substring(f.name, 0, 1)}" aria-hidden="true">D</span>
+                <strong class="feature-name" th:text="${f.name}">Debt simplification</strong>
+                <span class="feature-desc" th:text="${f.description}">Fewer payments.</span>
+                <span class="feature-go">Open</span>
+            </a>
+        </div>
+    </section>
+
+    <p class="empty" id="empty" hidden>No feature matches that. Try a shorter word, or choose All.</p>
+</div>
+
+<script>
+    (function () {
+        // Greeting follows the time of day.
+        var hour = new Date().getHours();
+        document.getElementById('greeting').textContent =
+            hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
+
+        // Menu dropdown: opens on click, closes on outside click or Escape.
+        var menu = document.getElementById('menu');
+        var button = document.getElementById('menuButton');
+        var panel = document.getElementById('menuPanel');
+        function setMenu(open) {
+            panel.hidden = !open;
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+            menu.classList.toggle('is-open', open);
+        }
+        button.addEventListener('click', function () { setMenu(panel.hidden); });
+        document.addEventListener('click', function (e) { if (!menu.contains(e.target)) setMenu(false); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !panel.hidden) { setMenu(false); button.focus(); }
+        });
+
+        // Search box and group chips filter the cards on the page.
+        var search = document.getElementById('search');
+        var chips = document.querySelectorAll('.chip');
+        var groups = document.querySelectorAll('.group');
+        var empty = document.getElementById('empty');
+        var section = 'all';
+
+        function apply() {
+            var q = search.value.trim().toLowerCase();
+            var shown = 0;
+            groups.forEach(function (g) {
+                var inSection = section === 'all' || g.getAttribute('data-group') === section;
+                var any = 0;
+                g.querySelectorAll('.feature').forEach(function (card) {
+                    var match = inSection && (q === '' || card.getAttribute('data-search').indexOf(q) !== -1);
+                    card.hidden = !match;
+                    if (match) any++;
+                });
+                g.hidden = any === 0;
+                shown += any;
+            });
+            empty.hidden = shown !== 0;
+        }
+        search.addEventListener('input', apply);
+        chips.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                section = chip.getAttribute('data-section');
+                chips.forEach(function (c) { c.classList.toggle('is-on', c === chip); });
+                apply();
+            });
+        });
+        // Press / anywhere to jump to the search box.
+        document.addEventListener('keydown', function (e) {
+            if (e.key === '/' && document.activeElement.tagName !== 'INPUT'
+                    && document.activeElement.tagName !== 'SELECT') {
+                e.preventDefault();
+                search.focus();
+            }
+        });
+    })();
+</script>
+</body>
+</html>

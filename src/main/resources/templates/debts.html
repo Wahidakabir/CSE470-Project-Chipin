@@ -13,6 +13,7 @@
     <header class="appbar">
         <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
         <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
             <a th:href="@{/debts(currentUser=${currentUser})}" class="tab active">Debts</a>
             <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
             <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
