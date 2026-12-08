@@ -130,9 +130,21 @@ public class TrustService {
         }
 
         return new TrustView(userId, score, level.getDisplayName(), level.getKey(),
-                nextLevelText(score, level), isLedgerIntact(userId), rows);
+                nextLevelText(score, level), isLedgerIntact(userId), rows,
+                groupOverview(userId, knownMembers.stream().sorted().toList()));
     }
-
+    // Everyone's score and level. This is the only trust data shown to every member.
+    @Transactional(readOnly = true)
+    public List<TrustView.MemberRow> groupOverview(String viewerId, List<String> members) {
+        requireKnown(viewerId);
+        List<TrustView.MemberRow> rows = new ArrayList<>();
+        for (String m : members) {
+            int score = scoreOf(m);
+            TrustLevel level = policy.levelFor(score);
+            rows.add(new TrustView.MemberRow(m, score, level.getDisplayName(), level.getKey(), m.equals(viewerId)));
+        }
+        return rows;
+    }
     // ---------- Helpers ----------
 
     // Locks the member's score row first, then checks for a duplicate. Two identical events

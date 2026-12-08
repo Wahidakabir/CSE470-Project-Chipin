@@ -1,5 +1,6 @@
 package com.chipin.chipin;
 
+import com.chipin.chipin.dto.TrustView;
 import com.chipin.chipin.model.TrustEvent;
 import com.chipin.chipin.model.TrustEventType;
 import com.chipin.chipin.model.TrustLevel;
@@ -204,5 +205,22 @@ class TrustServiceTest {
             ev("Sayma", TrustEventType.ANOMALY_CONFIRMED, i);
         }
         assertEquals(TrustLevel.NEW, service.tierOf("Sayma"));
+    }
+    
+    @Test
+    void everyMemberSeesTheSameGroupScores() {
+        ev("Afifa", TrustEventType.ON_TIME_REPAYMENT, 1);
+        ev("Sayma", TrustEventType.ANOMALY_CONFIRMED, 2);
+
+        List<TrustView.MemberRow> fromAfifa = service.groupOverview("Afifa", MEMBERS);
+        List<TrustView.MemberRow> fromSayma = service.groupOverview("Sayma", MEMBERS);
+
+        assertEquals(4, fromAfifa.size());
+        assertEquals(55, fromAfifa.get(0).getScore());
+        assertEquals(40, fromAfifa.get(3).getScore());
+        for (int i = 0; i < fromAfifa.size(); i++) {
+            assertEquals(fromAfifa.get(i).getScore(), fromSayma.get(i).getScore());
+        }
+        assertEquals(1, fromSayma.stream().filter(TrustView.MemberRow::isYou).count());
     }
 }

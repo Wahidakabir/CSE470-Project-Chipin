@@ -13,9 +13,10 @@ public class TrustView {
     private final String nextLevelText;
     private final boolean ledgerIntact;
     private final List<EventRow> events;
+    private final List<MemberRow> members;
 
     public TrustView(String userId, int score, String levelName, String levelKey, String nextLevelText,
-                     boolean ledgerIntact, List<EventRow> events) {
+                     boolean ledgerIntact, List<EventRow> events, List<MemberRow> members ) {
         this.userId = userId;
         this.score = score;
         this.levelName = levelName;
@@ -23,6 +24,7 @@ public class TrustView {
         this.nextLevelText = nextLevelText;
         this.ledgerIntact = ledgerIntact;
         this.events = events;
+        this.members = members;
     }
 
     public String getUserId() { return userId; }
@@ -32,7 +34,8 @@ public class TrustView {
     public String getNextLevelText() { return nextLevelText; }
     public boolean isLedgerIntact() { return ledgerIntact; }
     public List<EventRow> getEvents() { return events; }
-
+    public List<MemberRow> getMembers() { return members; }
+    
     // One event in the history, newest first.
     public static class EventRow {
         private final String whenText;
@@ -64,5 +67,28 @@ public class TrustView {
         public String getReason() { return reason; }
         public String getSourceText() { return sourceText; }
         public int getScoreAfter() { return scoreAfter; }
+    }
+        
+    // One member in the group overview. Only the score and level are shown to everyone.
+    public static class MemberRow {
+        private final String name;
+        private final int score;
+        private final String levelName;
+        private final String levelKey;
+        private final boolean you;
+
+        public MemberRow(String name, int score, String levelName, String levelKey, boolean you) {
+            this.name = name;
+            this.score = score;
+            this.levelName = levelName;
+            this.levelKey = levelKey;
+            this.you = you;
+        }
+
+        public String getName() { return name; }
+        public int getScore() { return score; }
+        public String getLevelName() { return levelName; }
+        public String getLevelKey() { return levelKey; }
+        public boolean isYou() { return you; }
     }
 }
