@@ -1,5 +1,6 @@
 package com.chipin.chipin.repository;
 
+import com.chipin.chipin.model.InstallmentItemStatus;
 import com.chipin.chipin.model.InstallmentScheduleItem;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,4 +27,7 @@ public interface InstallmentScheduleItemRepository extends JpaRepository<Install
     boolean existsByLinkedSettlementId(Long linkedSettlementId);
 
     boolean existsBySettledVerificationId(Long settledVerificationId);
+
+    // Feature 17: items still unpaid whose due date is before the given date.
+    List<InstallmentScheduleItem> findByStatusAndDueDateBefore(InstallmentItemStatus status, LocalDate date);
 }
