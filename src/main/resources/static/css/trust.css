@@ -1,0 +1,27 @@
+/* Feature 17: trust page. Colours and type come from chipin-ui.css and the theme. */
+.note { margin: 0 0 12px; }
+.block { margin-top: 32px; }
+.nowrap { white-space: nowrap; }
+
+.score-card { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+.score-circle {
+  width: 120px; height: 120px; border-radius: 50%; flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: #ffffff;
+}
+.score-number { font-family: var(--font-display); font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.score-max { font-size: 0.8rem; opacity: 0.9; }
+.score-body { flex: 1; min-width: 260px; }
+.score-body h2 { margin: 6px 0 12px; font-size: 1.3rem; }
+
+.tier-new { background: #7d8798; }
+.tier-trusted { background: #2f7d5b; }
+.tier-high_trust { background: #6b4eff; }
+.tier-pill {
+  display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 0.8rem;
+  font-weight: 800; color: #ffffff;
+}
+.tier-pill.tier-new, .tier-pill.tier-trusted, .tier-pill.tier-high_trust { color: #ffffff; }
+
+.pts { font-weight: 800; }
+.pts-up { color: var(--ok-ink); }
+.pts-down { color: var(--bad-ink); }
