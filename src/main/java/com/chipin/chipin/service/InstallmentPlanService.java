@@ -37,19 +37,21 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
     private final DebtSimplificationService debtService;
     private final PaymentVerificationService paymentVerificationService;
     private final VerificationAuthorizationService authService;
-
+    private final TrustService trustService;
     public InstallmentPlanService(InstallmentPlanRepository planRepository,
                                   InstallmentScheduleItemRepository scheduleItemRepository,
                                   PaymentVerificationRepository verificationRepository,
                                   DebtSimplificationService debtService,
                                   PaymentVerificationService paymentVerificationService,
-                                  VerificationAuthorizationService authService) {
+                                  VerificationAuthorizationService authService,
+                                  TrustService trustService) {
         this.planRepository = planRepository;
         this.scheduleItemRepository = scheduleItemRepository;
         this.verificationRepository = verificationRepository;
         this.debtService = debtService;
         this.paymentVerificationService = paymentVerificationService;
         this.authService = authService;
+        this.trustService = trustService;
     }
 
     /**
@@ -461,6 +463,14 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
             item.setSettledVerificationId(verification.getId());
             item.setLinkedSettlementId(settlementId);
             item.setSettledAt(LocalDateTime.now());
+                        // Feature 17: on-time or late repayment, recorded once per installment item.
+            boolean onTime = !LocalDate.now().isAfter(item.getDueDate());
+            trustService.recordEvent(plan.getGroupId(), plan.getFromUserId(),
+                    onTime ? TrustEventType.ON_TIME_REPAYMENT : TrustEventType.LATE_REPAYMENT,
+                    "Installment #" + item.getInstallmentNumber() + " of plan #" + plan.getId()
+                            + (onTime ? " was repaid on time" : " was repaid after its due date")
+                            + " (due " + item.getDueDate() + ").",
+                    "INSTALLMENT_ITEM", item.getId());
             scheduleItemRepository.save(item);
 
             reconcilePlanCompletion(plan);
@@ -540,6 +550,11 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
             plan.setStatus(InstallmentPlanStatus.COMPLETED);
             plan.setActivePlanKey(null);
             plan.setCompletedAt(LocalDateTime.now());
+                        // Feature 17: the plan is fully repaid. Recorded once per plan.
+            trustService.recordEvent(plan.getGroupId(), plan.getFromUserId(),
+                    TrustEventType.INSTALLMENT_COMPLETED,
+                    "Installment plan #" + plan.getId() + " was fully repaid to " + plan.getToUserId() + ".",
+                    "INSTALLMENT_PLAN", plan.getId());
             List<InstallmentScheduleItem> items = scheduleItemRepository.findByPlanIdOrderByInstallmentNumberAsc(plan.getId());
             List<InstallmentScheduleItem> updated = new ArrayList<>();
             for (InstallmentScheduleItem item : items) {
