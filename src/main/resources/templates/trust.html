@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Trust score</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/trust.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
+            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
+            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
+            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
+            <a th:href="@{/trust(currentUser=${currentUser})}" class="tab active">Trust score</a>
+        </nav>
+        <form method="get" th:action="@{/trust}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div class="page-head">
+        <h1>Trust score</h1>
+        <p class="subtitle">Your score changes only when a recorded event happens, such as an installment or a payment dispute. Every change is listed below with its reason.</p>
+    </div>
+
+    <section class="card score-card">
+        <div class="score-circle" th:classappend="'tier-' + ${view.levelKey}">
+            <span class="score-number" th:text="${view.score}">50</span>
+            <span class="score-max">/ 100</span>
+        </div>
+        <div class="score-body">
+            <span class="tier-pill" th:classappend="'tier-' + ${view.levelKey}" th:text="${view.levelName}">Trusted</span>
+            <h2><span th:text="${view.userId}">Mufliha</span>'s trust level</h2>
+            <p class="meta" th:text="${view.nextLevelText}">25 points to reach High-trust.</p>
+            <p class="meta">Ledger check:
+                <strong th:text="${view.ledgerIntact} ? 'passed' : 'FAILED'">passed</strong>
+            </p>
+        </div>
+    </section>
+
+    <section class="block">
+        <h2>Event history</h2>
+        <p class="meta note">Newest first. The score after each event is in the last column.</p>
+        <div class="card">
+            <p th:if="${#lists.isEmpty(view.events)}" class="hint">
+                No events yet. Events appear here when installments, payments or disputes are recorded.
+            </p>
+            <div class="table-scroll" th:if="${!#lists.isEmpty(view.events)}">
+                <table class="data-table">
+                    <thead>
+                    <tr><th>When</th><th>Event</th><th class="num">Points</th><th>Reason</th><th>Source record</th><th class="num">Score after</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${view.events}">
+                        <td class="nowrap" th:text="${e.whenText}">20 Nov 2026, 10:00</td>
+                        <td th:text="${e.typeText}">On-time repayment</td>
+                        <td class="num">
+                            <span class="pts" th:classappend="${e.positive} ? 'pts-up' : (${e.negative} ? 'pts-down' : '')"
+                                  th:text="${e.pointsText}">+5</span>
+                        </td>
+                        <td class="meta" th:text="${e.reason}">Reason</td>
+                        <td class="meta nowrap" th:text="${e.sourceText}">installment item #42</td>
+                        <td class="num"><strong th:text="${e.scoreAfter}">55</strong></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>
