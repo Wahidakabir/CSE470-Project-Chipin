@@ -48,9 +48,32 @@
         </div>
     </section>
 
+    <!-- Group overview: every member sees everyone's score and level -->
+    <section class="block">
+        <h2>Group trust scores</h2>
+        <p class="meta note">Everyone in the group can see these. Event details stay private to each member.</p>
+        <div class="card">
+            <table class="data-table">
+                <thead>
+                <tr><th>Member</th><th class="num">Score</th><th>Level</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="m : ${view.members}">
+                    <td>
+                        <strong th:text="${m.name}">Afifa</strong>
+                        <span th:if="${m.you}" class="tag">you</span>
+                    </td>
+                    <td class="num"><strong th:text="${m.score}">50</strong></td>
+                    <td><span class="tier-pill" th:classappend="'tier-' + ${m.levelKey}" th:text="${m.levelName}">Trusted</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="block">
         <h2>Event history</h2>
-        <p class="meta note">Newest first. The score after each event is in the last column.</p>
+        <p class="meta note">Only you can see your own events. Newest first.</p>
         <div class="card">
             <p th:if="${#lists.isEmpty(view.events)}" class="hint">
                 No events yet. Events appear here when installments, payments or disputes are recorded.
