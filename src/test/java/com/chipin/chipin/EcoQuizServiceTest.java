@@ -12,6 +12,8 @@ import com.chipin.chipin.service.QuizResult;
 import com.chipin.chipin.service.QuizShuffle;
 import com.chipin.chipin.support.InMemoryRepository;
 import org.junit.jupiter.api.Test;
+import com.chipin.chipin.service.AnomalyEngine;
+import static org.mockito.Mockito.mock;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -31,8 +33,8 @@ class EcoQuizServiceTest {
     private final GreenCreditService credits =
             new GreenCreditService(InMemoryRepository.create(CreditTransactionRepository.class));
     private final EcoQuizService service = new EcoQuizService(
-            questions, InMemoryRepository.create(QuizAttemptRepository.class), credits);
-
+        questions, InMemoryRepository.create(QuizAttemptRepository.class), credits,
+        mock(AnomalyEngine.class));
     // Adds n questions. The correct answer is the first option (index 0). Reward 2, 20 seconds.
     private void addQuestions(int n) {
         for (int i = 1; i <= n; i++) {

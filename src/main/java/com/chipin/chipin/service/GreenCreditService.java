@@ -69,4 +69,16 @@ public class GreenCreditService {
         t.setCreatedAt(LocalDateTime.now());
         return repository.save(t);
     }
+
+    // Takes back up to the given amount, never more than the member's balance.
+    // Used when an admin confirms that a quiz answer was not genuine. Returns what was taken back.
+    @Transactional
+    public BigDecimal reverseUpTo(String userId, BigDecimal amount, String reason) {
+        requireValid(userId, amount);
+        BigDecimal take = amount.min(balanceOf(userId)).setScale(2, RoundingMode.HALF_UP);
+        if (take.signum() > 0) {
+            save(userId, take.negate(), reason);
+        }
+        return take;
+    }
 }

@@ -1,5 +1,7 @@
 package com.chipin.chipin.service;
 
+import com.chipin.chipin.model.CreditTransaction;
+import com.chipin.chipin.model.RecordType;
 import com.chipin.chipin.dto.EcoQuizView;
 import com.chipin.chipin.model.QuizAttempt;
 import com.chipin.chipin.model.QuizQuestion;
@@ -35,21 +37,24 @@ public class EcoQuizService {
     public static final int QUESTIONS_PER_SESSION = 5;
     public static final int MAX_SESSIONS_PER_DAY = 2;
     public static final int SECONDS_PER_QUESTION = 15;
+    private static final String GROUP_ID = "group_01";
 
     private enum State { ASSIGNED, RUNNING, DONE, TIMED_OUT }
 
     private final QuizQuestionRepository questionRepository;
     private final QuizAttemptRepository attemptRepository;
     private final GreenCreditService creditService;
+    private final AnomalyEngine anomalyEngine;
 
     public EcoQuizService(QuizQuestionRepository questionRepository,
-                          QuizAttemptRepository attemptRepository,
-                          GreenCreditService creditService) {
-        this.questionRepository = questionRepository;
-        this.attemptRepository = attemptRepository;
-        this.creditService = creditService;
-    }
-
+                      QuizAttemptRepository attemptRepository,
+                      GreenCreditService creditService,
+                      AnomalyEngine anomalyEngine) {
+    this.questionRepository = questionRepository;
+    this.attemptRepository = attemptRepository;
+    this.creditService = creditService;
+    this.anomalyEngine = anomalyEngine;
+}
     // ---------- Reading ----------
 
     public EcoQuizView buildView(String userId, LocalDateTime now) {
@@ -196,6 +201,7 @@ public class EcoQuizService {
             attempt.setAssignedAt(now);
             created.add(attemptRepository.save(attempt));
         }
+        anomalyEngine.runFor(new RuleContext(RecordType.QUIZ_ATTEMPT, created.get(0).getId(), GROUP_ID, now));
         return created;
     }
 
@@ -240,8 +246,10 @@ public class EcoQuizService {
         attempt.setAnsweredAt(now);
         attemptRepository.save(attempt);
 
+        anomalyEngine.runFor(new RuleContext(RecordType.QUIZ_ATTEMPT, attempt.getId(), GROUP_ID, now));
         if (credits > 0) {
-            creditService.award(userId, BigDecimal.valueOf(credits), "QUIZ_CORRECT");
+            CreditTransaction tx = creditService.award(userId, BigDecimal.valueOf(credits), "QUIZ_CORRECT");
+            anomalyEngine.runFor(new RuleContext(RecordType.CREDIT_TRANSACTION, tx.getId(), GROUP_ID, now));
         }
         return new QuizResult(correct, credits);
     }
