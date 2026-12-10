@@ -46,7 +46,8 @@ public class DashboardService {
                 new FeatureSection("Own and learn", "Things you share, and a little reward for green habits.", List.of(
                         new FeatureLink("Shared assets", "Ownership shares, usage costs, buy-ins and buyouts.", "/assets"),
                         new FeatureLink("Eco quiz", "Answer eco questions and earn green credits.", "/eco-quiz"),
-                        new FeatureLink("Trust score", "Your trust level and every event behind it.", "/trust"))));
+                        new FeatureLink("Trust score", "Your trust level and every event behind it.", "/trust"),
+                        new FeatureLink("Anomaly review", "Admin review of suspicious activity.", "/anomalies"))));
     }               
 
     public int getFeatureCount() {

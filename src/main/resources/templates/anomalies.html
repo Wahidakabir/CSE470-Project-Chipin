@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Anomaly review</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
+            <a th:href="@{/trust(currentUser=${currentUser})}" class="tab">Trust score</a>
+            <a th:href="@{/anomalies(currentUser=${currentUser})}" class="tab active">Anomaly review</a>
+        </nav>
+        <form method="get" th:action="@{/anomalies}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div class="page-head">
+        <h1>Anomaly review</h1>
+        <p class="subtitle">Flags are reviewed by a person. Nothing is deleted, and every decision is logged.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="card">
+        <h2>Open flags</h2>
+        <p th:if="${#lists.isEmpty(openFlags)}" class="hint">No open flags.</p>
+        <div class="table-scroll" th:if="${!#lists.isEmpty(openFlags)}">
+            <table class="data-table">
+                <thead>
+                <tr><th>Rule</th><th>Record</th><th>Reason</th><th>Limit used</th><th>Members</th><th>Raised</th><th>Decision</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="f : ${openFlags}">
+                    <td class="meta" th:text="${f.ruleName}">QUIZ_TOO_FAST</td>
+                    <td class="nowrap" th:text="${f.recordType} + ' #' + ${f.recordId}">QUIZ_ATTEMPT #4</td>
+                    <td th:text="${f.reason}">Reason</td>
+                    <td class="num" th:text="${f.thresholdUsed}">1.5</td>
+                    <td class="meta" th:text="${f.userIds}">Afifa</td>
+                    <td class="nowrap" th:text="${#temporals.format(f.createdAt, 'dd MMM yyyy, HH:mm')}">08 Dec 2026, 12:00</td>
+                    <td>
+                        <div th:if="${isAdmin}">
+                            <form th:action="@{/anomalies/{id}/confirm(id=${f.id})}" method="post">
+                                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                                <input type="text" name="note" maxlength="255" required placeholder="Review note"/>
+                                <button type="submit" class="btn btn-primary btn-small">Confirm</button>
+                            </form>
+                            <form th:action="@{/anomalies/{id}/dismiss(id=${f.id})}" method="post">
+                                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                                <input type="text" name="note" maxlength="255" required placeholder="Review note"/>
+                                <button type="submit" class="btn btn-small">Dismiss</button>
+                            </form>
+                        </div>
+                        <span th:unless="${isAdmin}" class="meta">Admin only</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Dismissed flags per rule</h2>
+        <p class="meta">A rule with many dismissals is probably too strict. Consider raising its limit.</p>
+        <p th:if="${#maps.isEmpty(dismissedCounts)}" class="hint">No dismissed flags yet.</p>
+        <ul th:unless="${#maps.isEmpty(dismissedCounts)}">
+            <li th:each="c : ${dismissedCounts}">
+                <strong th:text="${c.key}">QUIZ_TOO_FAST</strong>:
+                <span th:text="${c.value}">3</span> dismissed
+            </li>
+        </ul>
+    </section>
+</div>
+</body>
+</html>

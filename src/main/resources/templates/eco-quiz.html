@@ -54,7 +54,7 @@
         </form>
     </section>
 
-    <section class="card" th:each="q : ${view.items}">
+    <section class="card" th:each="q : ${view.items}" th:id="'q' + ${q.attemptId}">
         <div class="question-head">
             <h3 th:text="${q.title}">Question 1</h3>
         </div>
@@ -102,6 +102,25 @@
         }
         tick();
     });
+</script>
+<script>
+    // Keeps the page where it was when a quiz button was pressed, so the question stays on screen.
+    // Only the scroll position is stored. The timer is still enforced by the server.
+    (function () {
+        var KEY = 'ecoQuizScroll';
+
+        document.querySelectorAll('form').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                sessionStorage.setItem(KEY, String(window.scrollY));
+            });
+        });
+
+        var saved = sessionStorage.getItem(KEY);
+        if (saved !== null) {
+            sessionStorage.removeItem(KEY);
+            window.scrollTo(0, parseInt(saved, 10));
+        }
+    })();
 </script>
 </body>
 </html>
