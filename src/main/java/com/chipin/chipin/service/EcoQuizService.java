@@ -45,16 +45,19 @@ public class EcoQuizService {
     private final QuizAttemptRepository attemptRepository;
     private final GreenCreditService creditService;
     private final AnomalyEngine anomalyEngine;
+    private final AccountStatusService accountStatus;
 
     public EcoQuizService(QuizQuestionRepository questionRepository,
-                      QuizAttemptRepository attemptRepository,
-                      GreenCreditService creditService,
-                      AnomalyEngine anomalyEngine) {
-    this.questionRepository = questionRepository;
-    this.attemptRepository = attemptRepository;
-    this.creditService = creditService;
-    this.anomalyEngine = anomalyEngine;
-}
+                          QuizAttemptRepository attemptRepository,
+                          GreenCreditService creditService,
+                          AnomalyEngine anomalyEngine,
+                          AccountStatusService accountStatus) {
+        this.questionRepository = questionRepository;
+        this.attemptRepository = attemptRepository;
+        this.creditService = creditService;
+        this.anomalyEngine = anomalyEngine;
+        this.accountStatus = accountStatus;
+    }
     // ---------- Reading ----------
 
     public EcoQuizView buildView(String userId, LocalDateTime now) {
@@ -158,6 +161,8 @@ public class EcoQuizService {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("Choose a member.");
         }
+
+        accountStatus.requireCanUseFeatures(userId);
         Map<Long, QuizQuestion> questions = questionsById();
         List<QuizAttempt> mine = attemptRepository.findByUserId(userId);
         int latest = latestSession(mine);

@@ -86,7 +86,7 @@ class InstallmentPlanServiceTest {
         verificationService = new PaymentVerificationService(verificationRepository, debtService, authService, forwarder);
         installmentPlanService = new InstallmentPlanService(
                 planRepository, itemRepository, verificationRepository, debtService, verificationService, authService,
-                mock(TrustService.class));
+                mock(TrustService.class), mock(AccountStatusService.class));
         listenerRef.set(installmentPlanService);
     }
 

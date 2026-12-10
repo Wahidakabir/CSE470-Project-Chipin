@@ -38,13 +38,17 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
     private final PaymentVerificationService paymentVerificationService;
     private final VerificationAuthorizationService authService;
     private final TrustService trustService;
+    private final AccountStatusService accountStatus;
+
+    
     public InstallmentPlanService(InstallmentPlanRepository planRepository,
                                   InstallmentScheduleItemRepository scheduleItemRepository,
                                   PaymentVerificationRepository verificationRepository,
                                   DebtSimplificationService debtService,
                                   PaymentVerificationService paymentVerificationService,
                                   VerificationAuthorizationService authService,
-                                  TrustService trustService) {
+                                  TrustService trustService,
+                                  AccountStatusService accountStatus) {
         this.planRepository = planRepository;
         this.scheduleItemRepository = scheduleItemRepository;
         this.verificationRepository = verificationRepository;
@@ -52,6 +56,7 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
         this.paymentVerificationService = paymentVerificationService;
         this.authService = authService;
         this.trustService = trustService;
+        this.accountStatus = accountStatus;
     }
 
     /**
@@ -74,6 +79,7 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
         }
         String cleanFrom = fromUserId.trim();
         String cleanTo = toUserId.trim();
+                accountStatus.requireCanUseFeatures(fromUserId.trim());
         if (cleanFrom.equalsIgnoreCase(cleanTo)) {
             throw new IllegalArgumentException("Debtor and creditor must be two different group members.");
         }
@@ -278,6 +284,7 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
                                                         MultipartFile file) throws IOException {
         InstallmentPlan plan = lockPlanAndVerifyGroup(groupId, planId);
         String user = requireNonBlankUser(actingUserId);
+        accountStatus.requireCanUseFeatures(user);
         if (!user.equalsIgnoreCase(plan.getFromUserId())) {
             throw new SecurityException("Only the debtor (" + plan.getFromUserId() + ") can submit payment for this installment.");
         }

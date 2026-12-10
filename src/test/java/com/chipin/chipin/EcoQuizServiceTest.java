@@ -1,5 +1,6 @@
 package com.chipin.chipin;
 
+import com.chipin.chipin.service.AccountStatusService;
 import com.chipin.chipin.dto.EcoQuizView;
 import com.chipin.chipin.model.QuizAttempt;
 import com.chipin.chipin.repository.CreditTransactionRepository;
@@ -33,8 +34,8 @@ class EcoQuizServiceTest {
     private final GreenCreditService credits =
             new GreenCreditService(InMemoryRepository.create(CreditTransactionRepository.class));
     private final EcoQuizService service = new EcoQuizService(
-        questions, InMemoryRepository.create(QuizAttemptRepository.class), credits,
-        mock(AnomalyEngine.class));
+            questions, InMemoryRepository.create(QuizAttemptRepository.class), credits,
+            mock(AnomalyEngine.class), mock(AccountStatusService.class));
     // Adds n questions. The correct answer is the first option (index 0). Reward 2, 20 seconds.
     private void addQuestions(int n) {
         for (int i = 1; i <= n; i++) {

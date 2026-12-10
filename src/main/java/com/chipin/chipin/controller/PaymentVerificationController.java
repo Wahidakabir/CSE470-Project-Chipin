@@ -1,5 +1,6 @@
 package com.chipin.chipin.controller;
 
+
 import com.chipin.chipin.dto.PaymentVerificationResponseDTO;
 import com.chipin.chipin.dto.SubmitVerificationRequest;
 import com.chipin.chipin.exception.ActiveClaimConflictException;
@@ -35,13 +36,12 @@ public class PaymentVerificationController {
     private final VerificationAuthorizationService authService;
 
     public PaymentVerificationController(PaymentVerificationService verificationService,
-                                         DebtSimplificationService debtService,
-                                         VerificationAuthorizationService authService) {
+                                        DebtSimplificationService debtService,
+                                        VerificationAuthorizationService authService) {
         this.verificationService = verificationService;
         this.debtService = debtService;
         this.authService = authService;
     }
-
     @GetMapping
     public String viewVerificationsPage(@RequestParam(defaultValue = "Mufliha") String currentUser,
                                         @RequestParam(required = false) String prefillFrom,
@@ -91,7 +91,6 @@ public class PaymentVerificationController {
             form.setAmount(prefillAmount);
             model.addAttribute("submitForm", form);
         }
-
         return "verifications";
     }
 

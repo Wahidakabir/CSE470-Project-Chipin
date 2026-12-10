@@ -29,6 +29,16 @@ public class AnomalyRuleSeeder implements ApplicationRunner {
                 "More than this many quiz sessions started within one hour are flagged.");
         seed("CREDIT_DAILY_CAP", "30",
                 "Green credits earned in one day above this amount are flagged.");
+        seed("REUSED_PROOF", "0",
+                "A payment proof file already used in this many earlier claims is flagged.");
+        seed("DUPLICATE_EXPENSE", "1",
+                "More than this many other expenses with the same payer, amount and day are flagged.");
+        seed("OUTLIER_EXPENSE", "3",
+                "A bill larger than this many times the group's typical bill is flagged.");
+        seed("LEDGER_MISMATCH", "0.01",
+                "Bill shares that differ from the bill total by more than this amount are flagged.");
+        seed("APPROVAL_RING", "3",
+                "Two members approving each other's proposals this many times within 30 days is flagged.");
     }
 
     private void seed(String ruleName, String value, String description) {
