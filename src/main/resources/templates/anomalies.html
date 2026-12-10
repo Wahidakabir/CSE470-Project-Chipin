@@ -71,6 +71,58 @@
     </section>
 
     <section class="card">
+        <h2>Member status</h2>
+        <p class="meta">Suspension is reversible. A ban needs a second member to approve it. Nothing is deleted.</p>
+        <table class="data-table">
+            <thead><tr><th>Member</th><th>Status</th><th>Actions (admin only)</th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${statuses}">
+                <td><strong th:text="${s.key}">Sayma</strong></td>
+                <td th:text="${s.value}">ACTIVE</td>
+                <td>
+                    <div th:if="${isAdmin}">
+                        <form th:action="@{/anomalies/users/suspend}" method="post">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                            <input type="hidden" name="userId" th:value="${s.key}"/>
+                            <input type="text" name="reason" maxlength="255" required placeholder="Reason"/>
+                            <button type="submit" class="btn btn-small">Suspend</button>
+                        </form>
+                        <form th:action="@{/anomalies/users/reinstate}" method="post">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                            <input type="hidden" name="userId" th:value="${s.key}"/>
+                            <input type="text" name="note" maxlength="255" required placeholder="Note"/>
+                            <button type="submit" class="btn btn-small">Reinstate</button>
+                        </form>
+                        <form th:action="@{/anomalies/users/ban-request}" method="post">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                            <input type="hidden" name="userId" th:value="${s.key}"/>
+                            <input type="number" name="flagId" required placeholder="Confirmed flag #"/>
+                            <input type="text" name="reason" maxlength="255" required placeholder="Written reason"/>
+                            <button type="submit" class="btn btn-small">Request ban</button>
+                        </form>
+                    </div>
+                    <span th:unless="${isAdmin}" class="meta">Admin only</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3>Ban requests waiting for approval</h3>
+        <p th:if="${#lists.isEmpty(pendingBans)}" class="hint">No ban requests are waiting.</p>
+        <ul th:unless="${#lists.isEmpty(pendingBans)}">
+            <li th:each="b : ${pendingBans}">
+                Request #<span th:text="${b.id}">1</span> against <strong th:text="${b.userId}">Sayma</strong>,
+                made by <span th:text="${b.requestedBy}">Afifa</span>: <span th:text="${b.reason}">reason</span>
+                <form th:action="@{/anomalies/users/ban-approve}" method="post">
+                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                    <input type="hidden" name="requestId" th:value="${b.id}"/>
+                    <input type="text" name="note" maxlength="255" required placeholder="Approval note"/>
+                    <button type="submit" class="btn btn-small">Approve ban</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+    <section class="card">
         <h2>Dismissed flags per rule</h2>
         <p class="meta">A rule with many dismissals is probably too strict. Consider raising its limit.</p>
         <p th:if="${#maps.isEmpty(dismissedCounts)}" class="hint">No dismissed flags yet.</p>

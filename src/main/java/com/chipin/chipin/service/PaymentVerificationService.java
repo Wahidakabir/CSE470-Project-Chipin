@@ -1,5 +1,6 @@
 package com.chipin.chipin.service;
 
+import com.chipin.chipin.service.AccountStatusService;
 import com.chipin.chipin.dto.DebtOverview;
 import com.chipin.chipin.dto.MemberBalance;
 import com.chipin.chipin.exception.ActiveClaimConflictException;
@@ -7,6 +8,7 @@ import com.chipin.chipin.model.DebtSettlement;
 import com.chipin.chipin.model.PaymentVerification;
 import com.chipin.chipin.model.VerificationStatus;
 import com.chipin.chipin.repository.PaymentVerificationRepository;
+import com.chipin.chipin.model.RecordType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -33,7 +35,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.Locale;
 
 @Service
 public class PaymentVerificationService {
@@ -48,7 +49,11 @@ public class PaymentVerificationService {
     private final ObjectProvider<PaymentVerificationLifecycleListener> listenerProvider;
     private final PaymentVerificationLifecycleListener directListener;
     private final Path uploadDir = Paths.get("uploads", "payment_evidence");
-
+    // Feature 18: optional, so older constructors and tests still work. Spring fills it in.
+    @Autowired(required = false)
+    private AnomalyEngine anomalyEngine;
+    @Autowired(required = false)
+    private AccountStatusService accountStatus;
     public PaymentVerificationService(PaymentVerificationRepository verificationRepository,
                                       DebtSimplificationService debtService,
                                       VerificationAuthorizationService authService) {
@@ -111,6 +116,9 @@ public class PaymentVerificationService {
                                                          String notes,
                                                          MultipartFile file,
                                                          Long installmentItemId) throws IOException {
+        if (accountStatus != null) {
+            accountStatus.requireCanUseFeatures(fromUserId);
+        }                                                
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Payment verification requires an active database transaction.");
         }
@@ -204,6 +212,7 @@ public class PaymentVerificationService {
         if (!targetPath.startsWith(uploadDir.normalize())) {
             throw new SecurityException("Path traversal attempt detected in filename.");
         }
+        String fileSha256 = sha256(file.getBytes());
 
         // Write file to disk
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
@@ -228,9 +237,11 @@ public class PaymentVerificationService {
         pv.setCreatedAt(LocalDateTime.now());
         pv.setActiveClaimKey(canonicalKey);
         pv.setInstallmentItemId(installmentItemId);
+        pv.setFileSha256(fileSha256);
 
+        PaymentVerification saved;
         try {
-            return verificationRepository.saveAndFlush(pv);
+            saved = verificationRepository.saveAndFlush(pv);
         } catch (DataIntegrityViolationException ex) {
             if (isExactActiveClaimConstraintViolation(ex)) {
                 throw new ActiveClaimConflictException(
@@ -238,6 +249,25 @@ public class PaymentVerificationService {
                 );
             }
             throw ex;
+        }
+        // Feature 18: rules run in this transaction. A failing rule is logged and never blocks the claim.
+        if (anomalyEngine != null) {
+            anomalyEngine.runFor(new RuleContext(RecordType.PAYMENT_VERIFICATION, saved.getId(), cleanGroupId, LocalDateTime.now()));
+        }
+        return saved;
+    }
+
+    // SHA-256 of the file bytes, written as lower-case hex.
+    static String sha256(byte[] bytes) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available.", e);
         }
     }
 

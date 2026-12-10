@@ -27,6 +27,7 @@
         </form>
     </header>
 
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
     <div class="page-head">
         <h1>Eco quiz</h1>
         <p class="subtitle">Each session has 5 new questions you have never seen. Press Start to reveal a question; the timer starts at once and cannot be paused. A correct answer inside the time earns green credits, with a bonus for answering fast.</p>

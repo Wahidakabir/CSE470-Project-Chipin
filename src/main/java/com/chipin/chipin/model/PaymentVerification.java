@@ -81,6 +81,9 @@ public class PaymentVerification {
     @Column(name = "installment_item_id")
     private Long installmentItemId; // Optional link to Feature 13 InstallmentScheduleItem.id
 
+    @Column(name = "file_sha256", length = 64)
+    private String fileSha256; // SHA-256 of the uploaded evidence bytes; empty for claims made before Feature 18 part 2
+
     /**
      * Managed unique active key. Populated when status is PENDING or DISPUTED:
      * groupId + ":" + fromUserId + ":" + toUserId.
@@ -168,4 +171,8 @@ public class PaymentVerification {
 
     public LocalDateTime getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+
+    public String getFileSha256() { return fileSha256; }
+    public void setFileSha256(String fileSha256) { this.fileSha256 = fileSha256; }
+    
 }

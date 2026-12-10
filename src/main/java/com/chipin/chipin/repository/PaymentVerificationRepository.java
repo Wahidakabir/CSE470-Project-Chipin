@@ -30,6 +30,8 @@ public interface PaymentVerificationRepository extends JpaRepository<PaymentVeri
 
     List<PaymentVerification> findByGroupIdAndStatusIn(String groupId, Collection<VerificationStatus> statuses);
 
+    List<PaymentVerification> findByFileSha256(String fileSha256);
+    
     boolean existsByGroupIdAndFromUserIdAndToUserIdAndStatusIn(
             String groupId, String fromUserId, String toUserId, Collection<VerificationStatus> statuses);
 

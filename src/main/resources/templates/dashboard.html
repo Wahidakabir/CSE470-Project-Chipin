@@ -40,6 +40,8 @@
         </form>
     </header>
 
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
+    
     <section class="hero">
         <div>
             <h1><span id="greeting">Hi</span> <span th:text="${currentUser}">Mufliha</span></h1>
