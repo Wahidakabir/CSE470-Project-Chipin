@@ -64,8 +64,8 @@ class DashboardServiceTest {
                 assertTrue(names.add(f.getName()), "duplicate name " + f.getName());
             }
         }
-        assertEquals(17, service.getFeatureCount());
-        assertEquals(17, paths.size());
+        assertEquals(18, service.getFeatureCount());
+        assertEquals(18, paths.size());
     }
 
     @Test

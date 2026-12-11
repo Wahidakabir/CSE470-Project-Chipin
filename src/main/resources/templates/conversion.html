@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Credit conversion</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
+            <a th:href="@{/eco-quiz(currentUser=${currentUser})}" class="tab">Eco quiz</a>
+            <a th:href="@{/trust(currentUser=${currentUser})}" class="tab">Trust score</a>
+            <a th:href="@{/conversion(currentUser=${currentUser})}" class="tab active">Credit conversion</a>
+            <a th:href="@{/anomalies(currentUser=${currentUser})}" class="tab">Anomaly review</a>
+        </nav>
+        <form method="get" th:action="@{/conversion}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div class="page-head">
+        <h1>Green credits to BDT</h1>
+        <p class="subtitle">Converted money stays inside Chipin as an in-app balance. No money is withdrawn and no real payment is made.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="card">
+        <p>Green credits: <strong th:text="${greenBalance}">0</strong></p>
+        <p>In-app BDT balance: <strong th:text="'৳' + ${bdtBalance}">৳0.00</strong></p>
+        <p class="meta">Rate: 1 credit = ৳<span th:text="${rate}">1.0000</span>.
+            Fee: <span th:text="${feePercent}">2</span>%. Minimum: <span th:text="${minCredits}">10</span> credits.</p>
+        <p class="meta">Daily limit: <span th:text="${dailyUsed}">0</span> of <span th:text="${cap.dailyCredits}">100</span> credits used.
+            Monthly: <span th:text="${monthlyUsed}">0</span> of <span th:text="${cap.monthlyCredits}">500</span>.</p>
+    </section>
+
+    <section class="card">
+        <h2>Get a quote</h2>
+        <form th:action="@{/conversion/quote}" method="post">
+            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+            <input type="number" name="credits" min="10" step="1" required placeholder="Credits to convert"/>
+            <button type="submit" class="btn btn-primary">Get a quote</button>
+        </form>
+    </section>
+
+    <section class="card" th:if="${quote != null}">
+        <h2>Your quote</h2>
+        <p>Credits: <strong th:text="${quote.creditsRequested}">0</strong>,
+            fee: <span th:text="${quote.feeCredits}">0.00</span> credits,
+            rate: <span th:text="${quote.rateUsed}">1.0000</span>.</p>
+        <p>You will receive <strong th:text="'৳' + ${quote.bdtToReceive}">৳0.00</strong>.</p>
+        <p class="meta">Valid until <span th:text="${#temporals.format(quote.expiresAt, 'HH:mm:ss')}">12:01:00</span>.
+            The rate is locked until then.</p>
+        <p th:if="${quote.status.name() == 'CONFIRMED'}" class="hint">This quote has already been converted.</p>
+        <p th:if="${quoteExpired}" class="alert alert-error">Quote expired, request a new one.</p>
+        <form th:if="${quote.status.name() == 'OPEN' and !quoteExpired}" th:action="@{/conversion/confirm}" method="post">
+            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+            <input type="hidden" name="quoteId" th:value="${quote.id}"/>
+            <button type="submit" class="btn btn-primary">Confirm conversion</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Conversion history</h2>
+        <p th:if="${#lists.isEmpty(history)}" class="hint">No conversions yet.</p>
+        <table class="data-table" th:if="${!#lists.isEmpty(history)}">
+            <thead><tr><th>When</th><th class="num">Credits</th><th class="num">Fee</th><th class="num">Rate</th><th class="num">BDT received</th></tr></thead>
+            <tbody>
+            <tr th:each="h : ${history}">
+                <td th:text="${#temporals.format(h.convertedAt, 'dd MMM, HH:mm')}">11 Dec, 12:00</td>
+                <td class="num" th:text="${h.creditsSpent}">100</td>
+                <td class="num" th:text="${h.feeCredits}">2.00</td>
+                <td class="num" th:text="${h.rateUsed}">1.0000</td>
+                <td class="num" th:text="'৳' + ${h.bdtReceived}">৳98.00</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card" th:if="${isAdmin}">
+        <h2>Set the rate (admin)</h2>
+        <p class="meta">A new rate applies to new quotes only. Old conversions keep the rate they used.</p>
+        <form th:action="@{/conversion/rate}" method="post">
+            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+            <input type="number" name="rate" min="0.0001" step="0.0001" required placeholder="BDT per credit"/>
+            <button type="submit" class="btn">Save rate</button>
+        </form>
+    </section>
+</div>
+</body>
+</html>
