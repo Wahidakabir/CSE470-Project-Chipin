@@ -1,0 +1,137 @@
+/* Feature 14: Smart Debt Reminder and Overdue Management Styles */
+.reminders-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.summary-tile {
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--line, #e3e5ea);
+    border-radius: var(--r-md, 12px);
+    padding: 16px 18px;
+}
+
+.summary-tile.danger {
+    border-color: #f3b5ae;
+    background: #fff9f8;
+}
+
+.summary-label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-3, #7a8090);
+    margin-bottom: 4px;
+}
+
+.summary-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--ink, #16181d);
+}
+
+.summary-tile.danger .summary-value {
+    color: var(--bad-ink, #a02a1c);
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+
+.data-table th,
+.data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line, #e3e5ea);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.data-table th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--ink-3, #7a8090);
+}
+
+.badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.badge-success {
+    background: var(--ok-wash, #e3f4ec);
+    color: var(--ok-ink, #0f6b45);
+}
+
+.badge-warning {
+    background: var(--warn-wash, #fdf2d6);
+    color: var(--warn-ink, #8a5a00);
+}
+
+.badge-danger {
+    background: var(--bad-wash, #fdeae7);
+    color: var(--bad-ink, #a02a1c);
+}
+
+.badge-info {
+    background: var(--brand-wash, #eaf0ff);
+    color: var(--brand-strong, #1f43c2);
+}
+
+.inline-date-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.inline-date-form input[type="date"] {
+    padding: 5px 8px;
+    font-size: 0.85rem;
+}
+
+.form-grid-reminder {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+.btn-small {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.meta-sub {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-3, #7a8090);
+}

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Smart Debt Reminders &amp; Overdue Management</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/debts.css}">
+    <link rel="stylesheet" th:href="@{/css/reminders.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
+            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
+            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
+            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
+            <a th:href="@{/reminders(currentUser=${currentUser})}" class="tab active">Debt reminders</a>
+            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
+            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
+            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
+            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
+            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
+            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
+            <details class="more">
+                <summary class="tab">Team features</summary>
+                <div class="more-menu">
+                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
+                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
+                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
+                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
+                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
+                </div>
+            </details>
+        </nav>
+        <form method="get" th:action="@{/reminders}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="hero">
+        <div>
+            <h1>Smart Debt Reminders &amp; Overdue Dashboard</h1>
+            <p class="lead">
+                Track due dates, overdue debt balances, and automated pre-deadline/follow-up reminders
+                <span th:text="'(due-soon window: ' + ${dueSoonWindowDays} + 'd, follow-up interval: ' + ${repeatDays} + 'd)'"></span>.
+            </p>
+        </div>
+        <div class="hero-actions">
+            <form method="post" th:action="@{/reminders/run}">
+                <input type="hidden" name="currentUser" th:value="${currentUser}">
+                <button type="submit" class="btn btn-primary">Run Smart Reminder Scan</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- OVERDUE SUMMARY METRICS -->
+    <section class="reminders-summary-grid">
+        <div class="summary-tile danger">
+            <span class="summary-label">Total Overdue Amount</span>
+            <span class="summary-value" th:text="${dashboard.totalOverdueAmountFormatted}">৳0.00</span>
+        </div>
+        <div class="summary-tile">
+            <span class="summary-label">Overdue Obligations</span>
+            <span class="summary-value" th:text="${dashboard.overdueCount}">0</span>
+        </div>
+        <div class="summary-tile">
+            <span class="summary-label">Due Today / Due Soon</span>
+            <span class="summary-value" th:text="${dashboard.dueTodayCount + dashboard.dueSoonCount}">0</span>
+        </div>
+        <div class="summary-tile">
+            <span class="summary-label">Your Unacknowledged Reminders</span>
+            <span class="summary-value" th:text="${dashboard.unreadReminderCountForUser}">0</span>
+        </div>
+    </section>
+
+    <!-- SECTION 1: OVERDUE DEBTS DASHBOARD -->
+    <section>
+        <h2 class="section-title">
+            Overdue Debts &amp; Installments
+            <span class="badge badge-danger" th:text="${dashboard.overdueCount}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(dashboard.overdueItems)}" class="card">
+            <p class="hint">No overdue balances right now. Settled debts are never marked overdue.</p>
+        </div>
+
+        <div class="card table-wrap" th:if="${!#lists.isEmpty(dashboard.overdueItems)}">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Group</th>
+                    <th>Debtor</th>
+                    <th>Creditor</th>
+                    <th>Source</th>
+                    <th>Due Date</th>
+                    <th>Days Overdue</th>
+                    <th>Original</th>
+                    <th>Remaining</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${dashboard.overdueItems}">
+                    <td th:text="${item.groupId}">group_01</td>
+                    <td><strong th:text="${item.fromUserId}">Debtor</strong></td>
+                    <td th:text="${item.toUserId}">Creditor</td>
+                    <td>
+                        <span th:if="${item.governedByInstallmentPlan}"
+                              th:text="'Installment #' + ${item.installmentNumber} + ' (Plan #' + ${item.installmentPlanId} + ')'">Installment</span>
+                        <span th:if="${!item.governedByInstallmentPlan}">Direct Debt Pair</span>
+                        <span class="meta-sub" th:if="${item.hasPendingVerification}">Verification claim pending</span>
+                    </td>
+                    <td th:text="${item.dueDateFormatted}">01 Jan 2026</td>
+                    <td><strong th:text="${item.daysOverdue} + ' day(s)'">1 day(s)</strong></td>
+                    <td th:text="${item.originalAmountFormatted}">৳0.00</td>
+                    <td><strong th:text="${item.remainingAmountFormatted}">৳0.00</strong></td>
+                    <td>
+                        <span class="badge" th:classappend="${item.statusBadgeClass}" th:text="${item.overdueStatusName}">OVERDUE</span>
+                    </td>
+                    <td>
+                        <form th:if="${item.canManageDueDate}" method="post" th:action="@{/reminders/due-dates}" class="inline-date-form">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}">
+                            <input type="hidden" name="fromUserId" th:value="${item.fromUserId}">
+                            <input type="hidden" name="toUserId" th:value="${item.toUserId}">
+                            <input type="date" name="dueDate" th:value="${item.dueDate}" required>
+                            <button type="submit" class="btn btn-secondary btn-small">Update Due</button>
+                        </form>
+                        <a th:if="${item.governedByInstallmentPlan}"
+                           th:href="@{/installments(currentUser=${currentUser})}"
+                           class="btn btn-secondary btn-small">Open Plan</a>
+                        <a th:if="${!item.governedByInstallmentPlan && #strings.equalsIgnoreCase(currentUser, item.fromUserId)}"
+                           th:href="@{/verifications(currentUser=${currentUser})}"
+                           class="btn btn-secondary btn-small">Submit Proof</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- SECTION 2: UPCOMING & ACTIVE OBLIGATIONS -->
+    <section>
+        <h2 class="section-title">
+            Upcoming &amp; Scheduled Obligations
+            <span class="badge badge-info" th:text="${#lists.size(dashboard.upcomingItems)}">0</span>
+        </h2>
+
+        <div th:if="${#lists.isEmpty(dashboard.upcomingItems)}" class="card">
+            <p class="hint">No upcoming unpaid debts found in this group.</p>
+        </div>
+
+        <div class="card table-wrap" th:if="${!#lists.isEmpty(dashboard.upcomingItems)}">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Debtor</th>
+                    <th>Creditor</th>
+                    <th>Source</th>
+                    <th>Due Date</th>
+                    <th>Days Remaining</th>
+                    <th>Original</th>
+                    <th>Remaining</th>
+                    <th>Status</th>
+                    <th>Update Due Date</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${dashboard.upcomingItems}">
+                    <td><strong th:text="${item.fromUserId}">Debtor</strong></td>
+                    <td th:text="${item.toUserId}">Creditor</td>
+                    <td>
+                        <span th:if="${item.governedByInstallmentPlan}"
+                              th:text="'Installment #' + ${item.installmentNumber} + ' (Plan #' + ${item.installmentPlanId} + ')'">Installment</span>
+                        <span th:if="${!item.governedByInstallmentPlan}">Direct Debt Pair</span>
+                    </td>
+                    <td th:text="${item.dueDateFormatted}">10 Jan 2026</td>
+                    <td th:text="${item.daysUntilDue} + ' day(s)'">5 day(s)</td>
+                    <td th:text="${item.originalAmountFormatted}">৳0.00</td>
+                    <td><strong th:text="${item.remainingAmountFormatted}">৳0.00</strong></td>
+                    <td>
+                        <span class="badge" th:classappend="${item.statusBadgeClass}" th:text="${item.overdueStatusName}">UPCOMING</span>
+                    </td>
+                    <td>
+                        <form th:if="${item.canManageDueDate}" method="post" th:action="@{/reminders/due-dates}" class="inline-date-form">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}">
+                            <input type="hidden" name="fromUserId" th:value="${item.fromUserId}">
+                            <input type="hidden" name="toUserId" th:value="${item.toUserId}">
+                            <input type="date" name="dueDate" th:value="${item.dueDate}" required>
+                            <button type="submit" class="btn btn-secondary btn-small">Save</button>
+                        </form>
+                        <span class="hint" th:if="${!item.canManageDueDate}">Creditor/admin only</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- SECTION 3: ASSIGN / MANAGE DEBT DUE DATE -->
+    <section>
+        <h2 class="section-title">Assign or Update Debt Due Date</h2>
+        <div class="card">
+            <p class="hint">
+                Creditors and group admins can assign or reschedule due dates for active unpaid debts.
+                Default due date for newly detected debts is <strong th:text="${defaultDueDays} + ' days'">7 days</strong> from detection.
+            </p>
+            <form method="post" th:action="@{/reminders/due-dates}" th:object="${assignForm}" class="form-grid-reminder">
+                <input type="hidden" name="currentUser" th:value="${currentUser}">
+
+                <div class="form-group">
+                    <label for="fromUserId">Debtor (Owes Money)</label>
+                    <select id="fromUserId" th:field="*{fromUserId}" required>
+                        <option value="">-- Select Debtor --</option>
+                        <option th:each="m : ${members}" th:value="${m}" th:text="${m}"></option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="toUserId">Creditor (Is Owed)</label>
+                    <select id="toUserId" th:field="*{toUserId}" required>
+                        <option value="">-- Select Creditor --</option>
+                        <option th:each="m : ${members}" th:value="${m}" th:text="${m}"></option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="dueDate">Due Date</label>
+                    <input id="dueDate" type="date" th:field="*{dueDate}" required>
+                </div>
+
+                <div class="form-group full-width">
+                    <label for="note">Optional Note</label>
+                    <input id="note" type="text" th:field="*{note}" maxlength="255" placeholder="e.g. Agreed payday settlement date">
+                </div>
+
+                <div class="full-width">
+                    <button type="submit" class="btn btn-primary">Save Debt Due Date</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- SECTION 4: PERSISTENT REMINDER HISTORY -->
+    <section>
+        <h2 class="section-title">
+            Persistent Reminder History
+            <span class="badge badge-info" th:text="${#lists.size(history)}">0</span>
+        </h2>
+
+        <form method="get" th:action="@{/reminders}" class="filter-bar" th:if="${dashboard.admin}">
+            <input type="hidden" name="currentUser" th:value="${currentUser}">
+            <label for="recipientFilter">Filter by recipient:</label>
+            <select id="recipientFilter" name="recipientFilter" onchange="this.form.submit()">
+                <option value="">All Members</option>
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${#strings.equalsIgnoreCase(m, recipientFilter)}"></option>
+            </select>
+        </form>
+
+        <div th:if="${#lists.isEmpty(history)}" class="card">
+            <p class="hint">No reminder events recorded yet for your account.</p>
+        </div>
+
+        <div class="card table-wrap" th:if="${!#lists.isEmpty(history)}">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Created</th>
+                    <th>Recipient</th>
+                    <th>Creditor</th>
+                    <th>Type</th>
+                    <th>Due Date</th>
+                    <th>Remaining At Send</th>
+                    <th>Message</th>
+                    <th>Delivery Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="rem : ${history}">
+                    <td th:text="${rem.createdAtFormatted}">10 Jan 2026, 08:00</td>
+                    <td><strong th:text="${rem.debtorUserId}">Debtor</strong></td>
+                    <td th:text="${rem.creditorUserId}">Creditor</td>
+                    <td th:text="${rem.reminderTypeLabel}">Overdue Alert</td>
+                    <td th:text="${rem.dueDateFormatted}">09 Jan 2026</td>
+                    <td th:text="${rem.remainingAmountFormatted}">৳0.00</td>
+                    <td th:text="${rem.message}">Reminder message</td>
+                    <td>
+                        <span class="badge" th:classappend="${rem.statusBadgeClass}" th:text="${rem.deliveryStatusName}">SENT</span>
+                        <span class="meta-sub" th:if="${rem.acknowledgedAt != null}"
+                              th:text="'Ack: ' + ${rem.acknowledgedAtFormatted}"></span>
+                    </td>
+                    <td>
+                        <form th:if="${rem.canAcknowledge}" method="post"
+                              th:action="@{'/reminders/' + ${rem.id} + '/acknowledge'}">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}">
+                            <button type="submit" class="btn btn-secondary btn-small">Acknowledge</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>
