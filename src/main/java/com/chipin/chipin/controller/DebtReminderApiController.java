@@ -61,8 +61,8 @@ public class DebtReminderApiController {
             @RequestParam(defaultValue = DEFAULT_GROUP_ID) String groupId,
             @RequestParam String currentUser,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate) {
-        // Authorize user membership via dashboard check before scanning reminders.
-        reminderService.getOverdueDashboard(groupId, currentUser, asOfDate);
+        // Authorize user membership via lightweight check before scanning reminders.
+        reminderService.authorizeGroupMember(groupId, currentUser);
         List<DebtReminder> emitted = reminderService.processReminders(groupId, asOfDate);
         List<DebtReminderDTO> dtos = emitted.stream()
                 .map(r -> DebtReminderDTO.fromEntity(r, currentUser))

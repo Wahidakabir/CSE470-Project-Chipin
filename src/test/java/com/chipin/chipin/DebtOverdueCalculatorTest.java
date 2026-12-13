@@ -79,4 +79,35 @@ class DebtOverdueCalculatorTest {
                 ReminderTargetType.DEBT_PAIR, 10L, BigDecimal.ZERO, dueDate, dueDate.plusDays(6), 3, 3);
         assertTrue(settled.isEmpty());
     }
+
+    @Test
+    void filterEligibleForDate_suppressesSameDayFollowupAndRespectsRepeatInterval() {
+        LocalDate dueDate = LocalDate.of(2026, 6, 15);
+        BigDecimal remaining = new BigDecimal("800.00");
+
+        List<ReminderCandidate> dayFour = DebtOverdueCalculator.evaluateCandidates(
+                ReminderTargetType.DEBT_PAIR, 10L, remaining, dueDate, dueDate.plusDays(4), 3, 3);
+        assertEquals(2, dayFour.size());
+
+        // Same-day check after initial overdue reminder emitted on dueDate+4 -> all overdue candidates suppressed
+        List<ReminderCandidate> sameDayAfterInitial = DebtOverdueCalculator.filterEligibleForDate(
+                dayFour, dueDate.plusDays(4), dueDate.plusDays(4), 3);
+        assertTrue(sameDayAfterInitial.isEmpty());
+
+        // Next day (only 1 day elapsed < repeatDays=3) -> OVERDUE_FOLLOWUP still suppressed
+        List<ReminderCandidate> dayFive = DebtOverdueCalculator.evaluateCandidates(
+                ReminderTargetType.DEBT_PAIR, 10L, remaining, dueDate, dueDate.plusDays(5), 3, 3);
+        List<ReminderCandidate> filteredDayFive = DebtOverdueCalculator.filterEligibleForDate(
+                dayFive, dueDate.plusDays(4), dueDate.plusDays(5), 3);
+        assertEquals(1, filteredDayFive.size());
+        assertEquals(DebtReminderType.OVERDUE_INITIAL, filteredDayFive.get(0).type());
+
+        // 3 days later (dueDate + 7) -> repeat interval elapsed, follow-up eligible
+        List<ReminderCandidate> daySeven = DebtOverdueCalculator.evaluateCandidates(
+                ReminderTargetType.DEBT_PAIR, 10L, remaining, dueDate, dueDate.plusDays(7), 3, 3);
+        List<ReminderCandidate> filteredDaySeven = DebtOverdueCalculator.filterEligibleForDate(
+                daySeven, dueDate.plusDays(4), dueDate.plusDays(7), 3);
+        assertEquals(2, filteredDaySeven.size());
+        assertEquals(DebtReminderType.OVERDUE_FOLLOWUP, filteredDaySeven.get(1).type());
+    }
 }

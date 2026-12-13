@@ -259,6 +259,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
                     dueDate.getOriginalDebtSnapshot(),
                     remaining,
                     null,
+                    effectiveToday,
                     createdReminders
             );
         }
@@ -306,6 +307,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
                         item.getScheduledAmount(),
                         itemRemaining,
                         "Installment #" + item.getInstallmentNumber() + " (Plan #" + plan.getId() + ")",
+                        effectiveToday,
                         createdReminders
                 );
             }
@@ -335,9 +337,18 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
     }
 
     /**
-     * Builds the DTO-driven Overdue Dashboard for an authorized group member.
+     * Authorizes that an acting user belongs to the requested group before running write/scan actions.
      */
-    @Transactional
+    @Transactional(readOnly = true)
+    public String authorizeGroupMember(String groupId, String actingUserId) {
+        return requireGroupAccess(requireGroupId(groupId), actingUserId);
+    }
+
+    /**
+     * Builds the read-only DTO-driven Overdue Dashboard for an authorized group member without writing
+     * to the database during GET requests. Unconfigured debts still show their default due-date window.
+     */
+    @Transactional(readOnly = true)
     public OverdueDashboardDTO getOverdueDashboard(String groupId, String actingUserId, LocalDate today) {
         String cleanGroupId = requireGroupId(groupId);
         String actor = requireGroupAccess(cleanGroupId, actingUserId);
@@ -355,7 +366,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             }
         }
 
-        List<DebtDueDate> syncedDueDates = syncDueDatesInternal(cleanGroupId, overview, activePlanByPair.keySet(), effectiveToday);
+        List<DebtDueDate> syncedDueDates = readOnlyDueDateProjections(cleanGroupId, overview, activePlanByPair.keySet(), effectiveToday);
 
         List<OverdueDebtViewDTO> allObligations = new ArrayList<>();
         List<OverdueDebtViewDTO> overdueItems = new ArrayList<>();
@@ -631,6 +642,52 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
 
     // --- Internal Synchronization & Persistence Helpers ---
 
+    /**
+     * Read-only projection for GET dashboard views: filters out settled records and attaches unsaved
+     * default due-date views for newly created or legacy simplified debts without mutating the database.
+     */
+    private List<DebtDueDate> readOnlyDueDateProjections(String cleanGroupId,
+                                                         DebtOverview overview,
+                                                         Set<String> activePlanPairs,
+                                                         LocalDate today) {
+        List<DebtDueDate> activeRecords = dueDateRepository.findByGroupIdAndStatusOrderByDueDateAsc(
+                cleanGroupId, DueDateStatus.ACTIVE);
+        Map<String, DebtDueDate> activeByKey = new LinkedHashMap<>();
+
+        for (DebtDueDate record : activeRecords) {
+            BigDecimal currentRemaining = resolvePairBalance(
+                    overview, record.getFromUserId(), record.getToUserId()).remainingAmount;
+            if (currentRemaining.signum() > 0 && record.getActivePairKey() != null) {
+                activeByKey.put(record.getActivePairKey(), record);
+            }
+        }
+
+        if (overview != null && overview.getSimplifiedPayments() != null) {
+            for (DebtEdge edge : overview.getSimplifiedPayments()) {
+                if (edge.getAmount() == null || edge.getAmount().signum() <= 0) {
+                    continue;
+                }
+                String key = buildCanonicalPairKey(cleanGroupId, edge.getFromUserId(), edge.getToUserId());
+                if (key == null || activePlanPairs.contains(key) || activeByKey.containsKey(key)) {
+                    continue;
+                }
+                DebtDueDate virtual = new DebtDueDate();
+                virtual.setGroupId(cleanGroupId);
+                virtual.setFromUserId(edge.getFromUserId());
+                virtual.setToUserId(edge.getToUserId());
+                virtual.setDueDate(today.plusDays(defaultDueDays));
+                virtual.setOriginalDebtSnapshot(edge.getAmount().setScale(2, RoundingMode.HALF_UP));
+                virtual.setAssignedByUserId("SYSTEM_DEFAULT");
+                virtual.setNote("Default due date (" + defaultDueDays + " days)");
+                virtual.setStatus(DueDateStatus.ACTIVE);
+                virtual.setActivePairKey(key);
+                activeByKey.put(key, virtual);
+            }
+        }
+
+        return new ArrayList<>(activeByKey.values());
+    }
+
     private List<DebtDueDate> syncDueDatesInternal(String cleanGroupId,
                                                    DebtOverview overview,
                                                    Set<String> activePlanPairs,
@@ -710,8 +767,13 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
                                               BigDecimal originalAmount,
                                               BigDecimal remainingAmount,
                                               String contextPrefix,
+                                              LocalDate effectiveToday,
                                               List<DebtReminder> createdReminders) {
-        for (DebtOverdueCalculator.ReminderCandidate candidate : candidates) {
+        LocalDate lastOverdueSentDate = findLatestOverdueSentDate(targetType, targetId, dueDate);
+        List<DebtOverdueCalculator.ReminderCandidate> eligible = DebtOverdueCalculator.filterEligibleForDate(
+                candidates, lastOverdueSentDate, effectiveToday, overdueRepeatDays);
+
+        for (DebtOverdueCalculator.ReminderCandidate candidate : eligible) {
             if (reminderRepository.existsByIdempotencyKey(candidate.idempotencyKey())) {
                 continue;
             }
@@ -731,6 +793,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             reminder.setMessage(buildReminderMessage(
                     candidate.type(), debtorUserId, creditorUserId, remainingAmount, dueDate, candidate.daysOverdue(), contextPrefix));
             reminder.setCreatedAt(LocalDateTime.now(zoneId));
+            reminder.setReminderDate(effectiveToday);
 
             DebtReminder saved = executeIsolatedSave(
                     () -> reminderRepository.saveAndFlush(reminder),
@@ -738,9 +801,31 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             );
             if (saved != null) {
                 createdReminders.add(saved);
-                break; // At most one reminder emitted per target per run
+            }
+            // Stop either way: if saved, emit at most one per run; if null (concurrent 23505), prevent cascading.
+            break;
+        }
+    }
+
+    private LocalDate findLatestOverdueSentDate(ReminderTargetType targetType, Long targetId, LocalDate dueDate) {
+        List<DebtReminder> existing = reminderRepository
+                .findByTargetTypeAndTargetIdAndDueDateSnapshotOrderByCreatedAtDescIdDesc(targetType, targetId, dueDate);
+        if (existing == null || existing.isEmpty()) {
+            return null;
+        }
+        LocalDate latest = null;
+        for (DebtReminder r : existing) {
+            if (r.getReminderType() == DebtReminderType.OVERDUE_INITIAL
+                    || r.getReminderType() == DebtReminderType.OVERDUE_FOLLOWUP) {
+                LocalDate date = r.getReminderDate() != null
+                        ? r.getReminderDate()
+                        : (r.getCreatedAt() != null ? r.getCreatedAt().toLocalDate() : null);
+                if (date != null && (latest == null || date.isAfter(latest))) {
+                    latest = date;
+                }
             }
         }
+        return latest;
     }
 
     private <T> T executeIsolatedSave(java.util.function.Supplier<T> action, String constraintName) {

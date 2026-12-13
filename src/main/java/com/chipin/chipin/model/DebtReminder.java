@@ -86,6 +86,9 @@ public class DebtReminder {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "reminder_date")
+    private LocalDate reminderDate;
+
     private LocalDateTime acknowledgedAt;
 
     public DebtReminder() {}
@@ -143,6 +146,9 @@ public class DebtReminder {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDate getReminderDate() { return reminderDate; }
+    public void setReminderDate(LocalDate reminderDate) { this.reminderDate = reminderDate; }
 
     public LocalDateTime getAcknowledgedAt() { return acknowledgedAt; }
     public void setAcknowledgedAt(LocalDateTime acknowledgedAt) { this.acknowledgedAt = acknowledgedAt; }

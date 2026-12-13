@@ -5,7 +5,6 @@ import com.chipin.chipin.dto.DebtReminderDTO;
 import com.chipin.chipin.dto.OverdueDashboardDTO;
 import com.chipin.chipin.model.DebtReminder;
 import com.chipin.chipin.service.DebtReminderService;
-import com.chipin.chipin.service.DebtSimplificationService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,12 +26,9 @@ public class DebtReminderController {
     private static final List<String> DEMO_MEMBERS = Arrays.asList("Afifa", "Mufliha", "Musarrat", "Sayma");
 
     private final DebtReminderService reminderService;
-    private final DebtSimplificationService debtService;
 
-    public DebtReminderController(DebtReminderService reminderService,
-                                  DebtSimplificationService debtService) {
+    public DebtReminderController(DebtReminderService reminderService) {
         this.reminderService = reminderService;
-        this.debtService = debtService;
     }
 
     @GetMapping
@@ -53,7 +49,6 @@ public class DebtReminderController {
         model.addAttribute("dueSoonWindowDays", reminderService.getPreDeadlineDays());
         model.addAttribute("repeatDays", reminderService.getOverdueRepeatDays());
         model.addAttribute("defaultDueDays", reminderService.getDefaultDueDays());
-        model.addAttribute("overview", debtService.getOverview(DEFAULT_GROUP_ID, DEMO_MEMBERS));
 
         if (!model.containsAttribute("assignForm")) {
             AssignDebtDueDateRequest form = new AssignDebtDueDateRequest();
@@ -71,11 +66,12 @@ public class DebtReminderController {
                                 @Valid @ModelAttribute("assignForm") AssignDebtDueDateRequest form,
                                 BindingResult bindingResult,
                                 RedirectAttributes redirectAttributes) {
+        redirectAttributes.addAttribute("currentUser", currentUser);
         if (bindingResult.hasErrors()) {
             String msg = bindingResult.getAllErrors().get(0).getDefaultMessage();
             redirectAttributes.addFlashAttribute("errorMessage", msg);
             redirectAttributes.addFlashAttribute("assignForm", form);
-            return "redirect:/reminders?currentUser=" + currentUser;
+            return "redirect:/reminders";
         }
 
         try {
@@ -97,14 +93,15 @@ public class DebtReminderController {
             redirectAttributes.addFlashAttribute("assignForm", form);
         }
 
-        return "redirect:/reminders?currentUser=" + currentUser;
+        return "redirect:/reminders";
     }
 
     @PostMapping("/run")
     public String runReminders(@RequestParam String currentUser,
                                RedirectAttributes redirectAttributes) {
+        redirectAttributes.addAttribute("currentUser", currentUser);
         try {
-            reminderService.getOverdueDashboard(DEFAULT_GROUP_ID, currentUser, null);
+            reminderService.authorizeGroupMember(DEFAULT_GROUP_ID, currentUser);
             List<DebtReminder> emitted = reminderService.processReminders(DEFAULT_GROUP_ID, null);
             redirectAttributes.addFlashAttribute(
                     "successMessage",
@@ -113,19 +110,20 @@ public class DebtReminderController {
         } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/reminders?currentUser=" + currentUser;
+        return "redirect:/reminders";
     }
 
     @PostMapping("/{reminderId}/acknowledge")
     public String acknowledgeReminder(@PathVariable Long reminderId,
                                       @RequestParam String currentUser,
                                       RedirectAttributes redirectAttributes) {
+        redirectAttributes.addAttribute("currentUser", currentUser);
         try {
             reminderService.acknowledgeReminder(DEFAULT_GROUP_ID, reminderId, currentUser);
             redirectAttributes.addFlashAttribute("successMessage", "Reminder #" + reminderId + " marked as acknowledged.");
         } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/reminders?currentUser=" + currentUser;
+        return "redirect:/reminders";
     }
 }

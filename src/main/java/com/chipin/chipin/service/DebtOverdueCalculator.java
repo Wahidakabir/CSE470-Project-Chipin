@@ -116,4 +116,34 @@ public final class DebtOverdueCalculator {
         }
         return candidates;
     }
+
+    /**
+     * Suppresses duplicate overdue reminders on the same calendar day (for example, when an initial
+     * overdue reminder was sent on day >= 1 + repeatDays) and preserves the configured repeat interval
+     * between consecutive overdue notifications.
+     */
+    public static List<ReminderCandidate> filterEligibleForDate(List<ReminderCandidate> candidates,
+                                                              LocalDate lastOverdueSentDate,
+                                                              LocalDate today,
+                                                              int overdueRepeatDays) {
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+        if (lastOverdueSentDate == null || today == null) {
+            return candidates;
+        }
+        int effectiveRepeatDays = Math.max(1, overdueRepeatDays);
+        long daysSinceLast = ChronoUnit.DAYS.between(lastOverdueSentDate, today);
+        if (daysSinceLast <= 0) {
+            return candidates.stream()
+                    .filter(c -> c.type() == DebtReminderType.PRE_DEADLINE)
+                    .toList();
+        }
+        if (daysSinceLast < effectiveRepeatDays) {
+            return candidates.stream()
+                    .filter(c -> c.type() != DebtReminderType.OVERDUE_FOLLOWUP)
+                    .toList();
+        }
+        return candidates;
+    }
 }

@@ -8,7 +8,6 @@ import com.chipin.chipin.model.DebtReminderType;
 import com.chipin.chipin.model.ReminderDeliveryStatus;
 import com.chipin.chipin.model.ReminderTargetType;
 import com.chipin.chipin.service.DebtReminderService;
-import com.chipin.chipin.service.DebtSimplificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -28,13 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DebtReminderControllerTest {
 
     private DebtReminderService reminderService;
-    private DebtSimplificationService debtService;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         reminderService = mock(DebtReminderService.class);
-        debtService = mock(DebtSimplificationService.class);
 
         when(reminderService.getPreDeadlineDays()).thenReturn(3);
         when(reminderService.getOverdueRepeatDays()).thenReturn(3);
@@ -47,10 +44,9 @@ class DebtReminderControllerTest {
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, false);
         when(reminderService.getOverdueDashboard(anyString(), anyString(), any())).thenReturn(emptyDash);
         when(reminderService.getAuthorizedReminderHistory(anyString(), anyString(), any())).thenReturn(List.of());
-        when(debtService.getOverview(anyString(), anyList())).thenReturn(null);
 
         mvc = MockMvcBuilders.standaloneSetup(
-                new DebtReminderController(reminderService, debtService),
+                new DebtReminderController(reminderService),
                 new DebtReminderApiController(reminderService)
         ).setViewResolvers(new org.springframework.web.servlet.view.InternalResourceViewResolver("/templates/", ".html"))
                 .build();
@@ -112,6 +108,27 @@ class DebtReminderControllerTest {
         mvc.perform(post("/reminders/5/acknowledge").param("currentUser", "Mufliha"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/reminders?currentUser=Mufliha"))
+                .andExpect(flash().attributeExists("successMessage"));
+    }
+
+    @Test
+    void mvcRedirects_urlEncodeSpecialCharactersInCurrentUser() throws Exception {
+        String specialUser = "Afifa & Co/Test";
+
+        // Validation error path uses RedirectAttributes encoding
+        mvc.perform(post("/reminders/due-dates")
+                        .param("currentUser", specialUser)
+                        .param("fromUserId", "Mufliha")
+                        .param("toUserId", "Afifa"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reminders?currentUser=Afifa+%26+Co%2FTest"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        // Manual run path encodes query parameter cleanly
+        when(reminderService.processReminders("group_01", null)).thenReturn(List.of());
+        mvc.perform(post("/reminders/run").param("currentUser", specialUser))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reminders?currentUser=Afifa+%26+Co%2FTest"))
                 .andExpect(flash().attributeExists("successMessage"));
     }
 }

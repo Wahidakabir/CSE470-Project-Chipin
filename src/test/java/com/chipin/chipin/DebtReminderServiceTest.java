@@ -153,9 +153,9 @@ class DebtReminderServiceTest {
         return new MockMultipartFile("file", name, "image/png", VALID_PNG);
     }
 
-    // 1. Due date assignment & legacy pre-existing debt safe defaults
+    // 1. Due date assignment & legacy pre-existing debt safe defaults (GET performs zero DB writes)
     @Test
-    void dueDateAssignment_creditorOrAdminAllowed_debtorRejected_andLegacyDebtGetsDefaultDueDate() {
+    void dueDateAssignment_creditorOrAdminAllowed_debtorRejected_andLegacyDebtGetsReadOnlyDefaultDueDateOnGet() {
         addApprovedDebt("Afifa", "Mufliha", 1000.0);
         LocalDate today = LocalDate.of(2026, 6, 10);
 
@@ -164,6 +164,8 @@ class DebtReminderServiceTest {
         assertEquals(1, initialDash.getUpcomingItems().size());
         assertEquals(today.plusDays(7), initialDash.getUpcomingItems().get(0).getDueDate());
         assertEquals(OverdueStatus.UPCOMING, initialDash.getUpcomingItems().get(0).getOverdueStatus());
+        verify(dueDateRepository, never()).save(any());
+        verify(dueDateRepository, never()).saveAndFlush(any());
 
         assertThrows(SecurityException.class, () ->
                 reminderService.assignDueDate(GROUP, "Mufliha", "Mufliha", "Afifa", today.plusDays(15), today, "Delay"));
@@ -201,10 +203,16 @@ class DebtReminderServiceTest {
         assertEquals(new BigDecimal("600.00"), partialDash.getOverdueItems().get(0).getRemainingAmount());
 
         debtService.recordPayment(GROUP, "Mufliha", "Afifa", new BigDecimal("600.00"), "Afifa");
+        // GET dashboard immediately reflects settled zero balance without requiring a DB write on GET
         OverdueDashboardDTO settledDash = reminderService.getOverdueDashboard(GROUP, "Mufliha", fourDaysLate.plusDays(10));
         assertEquals(0, settledDash.getOverdueCount());
         assertEquals(0, settledDash.getUpcomingItems().size());
         assertEquals(new BigDecimal("0.00"), settledDash.getTotalOverdueAmount());
+        verify(dueDateRepository, times(1)).saveAndFlush(any());
+        verify(dueDateRepository, never()).save(any());
+
+        // Write/scheduler scan transitions the settled due-date entity cleanly
+        assertTrue(reminderService.processReminders(GROUP, fourDaysLate.plusDays(10)).isEmpty());
         DebtDueDate storedDueDate = dueDateStore.values().iterator().next();
         assertEquals(DueDateStatus.SETTLED, storedDueDate.getStatus());
         assertNull(storedDueDate.getActivePairKey());
@@ -411,6 +419,66 @@ class DebtReminderServiceTest {
 
             assertEquals(1, r1.size() + r2.size(), "Exactly one concurrent worker should insert the reminder");
             assertEquals(1, reminderStore.size(), "Idempotency constraint must guarantee at most 1 persisted reminder");
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    // 9. Regression for MEDIUM finding: first scan at >= dueDate + 4 days must NOT allow same-day follow-up
+    @Test
+    void lateFirstScanAtDayFourOverdue_sameDaySecondScanSuppressed_nextEligibleFollowUpCreated() {
+        addApprovedDebt("Afifa", "Mufliha", 750.0);
+        LocalDate dueDate = LocalDate.of(2026, 6, 5);
+        reminderService.assignDueDate(GROUP, "Afifa", "Mufliha", "Afifa", dueDate, LocalDate.of(2026, 6, 1), null);
+
+        LocalDate firstOverdueScanDate = dueDate.plusDays(4);
+        List<DebtReminder> firstScan = reminderService.processReminders(GROUP, firstOverdueScanDate);
+        assertEquals(1, firstScan.size());
+        assertEquals(DebtReminderType.OVERDUE_INITIAL, firstScan.get(0).getReminderType());
+
+        // Second scan on the exact same date -> follow-up MUST be suppressed
+        List<DebtReminder> sameDaySecondScan = reminderService.processReminders(GROUP, firstOverdueScanDate);
+        assertTrue(sameDaySecondScan.isEmpty(), "Same-day repeat scan must not emit immediate OVERDUE_FOLLOWUP");
+        assertEquals(1, reminderStore.size());
+
+        // Next day (< 3-day repeat window) -> still suppressed
+        assertTrue(reminderService.processReminders(GROUP, dueDate.plusDays(5)).isEmpty());
+
+        // Next eligible date (3 days after initial overdue alert) -> follow-up emitted cleanly
+        LocalDate nextEligible = dueDate.plusDays(7);
+        List<DebtReminder> followUp = reminderService.processReminders(GROUP, nextEligible);
+        assertEquals(1, followUp.size());
+        assertEquals(DebtReminderType.OVERDUE_FOLLOWUP, followUp.get(0).getReminderType());
+        assertEquals(7L, followUp.get(0).getDaysOverdueAtSend());
+        assertEquals(2, reminderStore.size());
+    }
+
+    // 10. Concurrent race at dueDate + 4 days: losing worker must not cascade into OVERDUE_FOLLOWUP
+    @Test
+    void concurrentLateScanAtDayFourOverdue_producesOnlyInitialReminderWithoutSameDayFollowUp() throws Exception {
+        addApprovedDebt("Afifa", "Mufliha", 750.0);
+        LocalDate dueDate = LocalDate.of(2026, 6, 5);
+        reminderService.assignDueDate(GROUP, "Afifa", "Mufliha", "Afifa", dueDate, LocalDate.of(2026, 6, 1), null);
+        LocalDate dayFour = dueDate.plusDays(4);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        try {
+            Callable<List<DebtReminder>> worker = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return reminderService.processReminders(GROUP, dayFour);
+            };
+            Future<List<DebtReminder>> f1 = pool.submit(worker);
+            Future<List<DebtReminder>> f2 = pool.submit(worker);
+
+            List<DebtReminder> r1 = f1.get(10, TimeUnit.SECONDS);
+            List<DebtReminder> r2 = f2.get(10, TimeUnit.SECONDS);
+
+            assertEquals(1, r1.size() + r2.size());
+            assertEquals(1, reminderStore.size());
+            DebtReminder persisted = reminderStore.values().iterator().next();
+            assertEquals(DebtReminderType.OVERDUE_INITIAL, persisted.getReminderType());
         } finally {
             pool.shutdownNow();
             pool.awaitTermination(5, TimeUnit.SECONDS);
@@ -664,6 +732,19 @@ class DebtReminderServiceTest {
             synchronized (reminderStore) {
                 return reminderStore.values().stream()
                         .filter(r -> g.equals(r.getGroupId()) && debtor.equalsIgnoreCase(r.getDebtorUserId()) && st == r.getDeliveryStatus())
+                        .toList();
+            }
+        });
+        when(reminderRepository.findByTargetTypeAndTargetIdAndDueDateSnapshotOrderByCreatedAtDescIdDesc(
+                any(), anyLong(), any())).thenAnswer(inv -> {
+            ReminderTargetType tt = inv.getArgument(0);
+            Long tid = inv.getArgument(1);
+            LocalDate d = inv.getArgument(2);
+            synchronized (reminderStore) {
+                return reminderStore.values().stream()
+                        .filter(r -> tt == r.getTargetType() && Objects.equals(tid, r.getTargetId()) && Objects.equals(d, r.getDueDateSnapshot()))
+                        .sorted(Comparator.comparing(DebtReminder::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                                .thenComparing(DebtReminder::getId, Comparator.reverseOrder()))
                         .toList();
             }
         });
