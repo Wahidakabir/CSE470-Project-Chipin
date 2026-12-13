@@ -64,6 +64,13 @@
                 <span class="stat-value" th:text="${summary.openReminders}">0</span>
                 <span class="stat-go">See reminders</span>
             </a>
+            <a class="stat" th:href="@{/reminders(currentUser=${currentUser})}">
+                <span class="stat-label">Overdue debts</span>
+                <span class="stat-value"
+                      th:text="${overdueDashboard != null ? overdueDashboard.totalOverdueAmountFormatted : '৳0.00'}">৳0.00</span>
+                <span class="stat-go"
+                      th:text="${overdueDashboard != null ? overdueDashboard.overdueCount + ' overdue · Open' : 'See overdue'}">See overdue</span>
+            </a>
             <a class="stat" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
                 <span class="stat-label">Next scheduled run</span>
                 <span class="stat-value" th:if="${summary.nextScheduledRun != null}"
