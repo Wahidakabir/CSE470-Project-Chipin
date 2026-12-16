@@ -47,7 +47,8 @@ public class DashboardService {
                         new FeatureLink("Shared assets", "Ownership shares, usage costs, buy-ins and buyouts.", "/assets"),
                         new FeatureLink("Eco quiz", "Answer eco questions and earn green credits.", "/eco-quiz"),
                         new FeatureLink("Trust score", "Your trust level and every event behind it.", "/trust"),
-                        new FeatureLink("Anomaly review", "Admin review of suspicious activity.", "/anomalies"))));
+                        new FeatureLink("Anomaly review", "Admin review of suspicious activity.", "/anomalies"),
+                        new FeatureLink("Forest", "Plant trees with green credits and see the weekly leaderboard.", "/forest"))));
     }               
 
     public int getFeatureCount() {
