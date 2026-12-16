@@ -10,6 +10,7 @@ public enum TrustEventType {
     INSTALLMENT_DEFAULTED(-15, "Installment defaulted"),
     DISPUTE_LOST(-15, "Payment dispute lost"),
     ANOMALY_CONFIRMED(-10, "Confirmed anomaly flag"),
+    WEEKLY_TREE_WINNER(5, "Weekly tree-planting winner"),
     REVERSAL(0, "Reversal of an earlier event");
 
     private final int defaultPoints;
