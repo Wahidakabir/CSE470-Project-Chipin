@@ -25,7 +25,7 @@ import java.util.List;
  * Matches Chipin UI layout and user session conventions.
  */
 @Controller
-@RequestMapping("/savings")
+@RequestMapping({"/savings", "/goals"})
 public class SavingsGoalController {
 
     private final GoalService goalService;

@@ -7,37 +7,13 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/roundup.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab active">Round-up</a>
-            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/roundup}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('roundup', '/roundup')}"></aside>
+
+    <main class="main-content">
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
@@ -225,6 +201,9 @@
             </table>
         </div>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

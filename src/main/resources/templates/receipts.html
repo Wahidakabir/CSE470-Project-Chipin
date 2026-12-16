@@ -4,31 +4,23 @@
     <meta charset="UTF-8">
     <title>Chipin — Receipt Vault & Audit Verification</title>
     <link rel="stylesheet" th:href="@{/css/receipts.css}">
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <div class="nav-tabs">
-        <a th:href="@{/voting(currentUser=${currentUser})}" class="nav-link">Feature 6: Expense Voting</a>
-        <a th:href="@{/emergency(currentUser=${currentUser})}" class="nav-link">Feature 7: Emergency Fund</a>
-        <a th:href="@{/health-score(currentUser=${currentUser})}" class="nav-link">Feature 8: Health Score</a>
-        <a th:href="@{/recurring(currentUser=${currentUser})}" class="nav-link">Feature 9: Recurring Bills</a>
-        <a th:href="@{/receipts(currentUser=${currentUser})}" class="nav-link active">Feature 10: Receipt Vault</a>
-    </div>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('receipts', '/receipts')}"></aside>
+    <main class="main-content">
 
+<div class="container">
     <header class="top-bar">
         <div>
             <h1>Chipin — Receipt Vault & Peer Audit Verification</h1>
             <p class="subtitle">Upload proof-of-payment receipts, link them to group expenses, and peer-verify charges.</p>
         </div>
 
-        <form method="get" th:action="@{/receipts}" class="user-switcher">
-            <label for="currentUser">Acting as:</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+        </header>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
@@ -68,7 +60,7 @@
                 <input type="text" name="itemSummary" placeholder="e.g., Rice 5kg, Oil 2L, Milk, Cleaning supplies"/>
             </div>
 
-            <button type="submit" class="btn btn-primary">Upload Receipt to Vault</button>
+            <button type="submit" class="btn btn-primar btn btn-primaryy">Upload Receipt to Vault</button>
         </form>
     </section>
 
@@ -95,9 +87,9 @@
                         <h3 th:text="${r.merchantName}"></h3>
                         <span class="meta">
                             Uploaded by <strong th:text="${r.uploadedByUserId}"></strong>
-                            • File: <span th:text="${r.originalFileName}"></span>
+                            · File: <span th:text="${r.originalFileName}"></span>
                             <span th:if="${r.linkedExpenseId != null}"
-                                  th:text="' • Linked Expense #' + ${r.linkedExpenseId}"></span>
+                                  th:text="' · Linked Expense #' + ${r.linkedExpenseId}"></span>
                         </span>
                     </div>
                     <div class="amount-badge">
@@ -121,13 +113,18 @@
                     <form th:action="@{/receipts/{id}/audit(id=${r.id})}" method="post" class="audit-form">
                         <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                         <input type="text" name="auditNote" placeholder="Optional audit comment (e.g., Matches bill)"/>
-                        <button type="submit" name="decision" value="VERIFIED" class="btn btn-verify">Verify Receipt</button>
-                        <button type="submit" name="decision" value="FLAGGED" class="btn btn-flag">Flag Discrepancy</button>
+                        <button type="submit" name="decision" value="VERIFIED" class="btn btn-verif btn btn-primaryy">Verify Receipt</button>
+                        <button type="submit" name="decision" value="FLAGGED" class="btn btn-fla btn btn-primaryg">Flag Discrepancy</button>
                     </form>
                 </div>
             </div>
         </div>
     </section>
+
+    </main>
+</div>
+
+    </main>
 </div>
 </body>
 </html>

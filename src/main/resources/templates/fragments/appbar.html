@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside th:fragment="appbar(activePage, currentPath)" class="pastel-sidebar" aria-label="Primary sidebar">
+    <a class="brand-mark" th:href="@{/dashboard}">Chipin</a>
+
+    <nav class="sidebar-nav-stack">
+        <a class="nav-pill" th:classappend="${activePage == 'dashboard'} ? ' active'"
+           th:href="@{/dashboard}">Dashboard</a>
+        <a class="nav-pill sidebar-cat-link" data-cat="settle-up"
+           th:href="@{/dashboard(cat='settle-up')}">Settle up</a>
+        <a class="nav-pill sidebar-cat-link" data-cat="plan-save"
+           th:href="@{/dashboard(cat='plan-save')}">Plan and save</a>
+        <a class="nav-pill sidebar-cat-link" data-cat="decide-together"
+           th:href="@{/dashboard(cat='decide-together')}">Decide together</a>
+        <a class="nav-pill sidebar-cat-link" data-cat="own-learn"
+           th:href="@{/dashboard(cat='own-learn')}">Own and learn</a>
+    </nav>
+
+    <div class="sidebar-controls">
+        <form th:if="${personalWorkspaceKey != null}" th:action="@{/groups/switch}" method="post" style="margin:0; width:100%;">
+            <select name="targetWorkspaceKey" class="workspace-select" onchange="this.form.submit()" aria-label="Active workspace">
+                <option th:value="${personalWorkspaceKey}" th:selected="${!isGroupWorkspace}">
+                    Personal Only (<span th:text="${currentUser}">Me</span>)
+                </option>
+                <option th:each="g : ${userGroups}" th:value="${g.workspaceKey}"
+                        th:text="'Group: ' + ${g.name}" th:selected="${g.workspaceKey == loggedInGroupId}"></option>
+            </select>
+        </form>
+
+        <div class="sidebar-action-row">
+            <a class="btn-pastel-group" th:href="@{/dashboard#group-controls}">+ New group</a>
+            <form th:action="@{/logout}" method="post" style="margin:0;">
+                <button type="submit" class="btn-logout-pill">Log Out</button>
+            </form>
+        </div>
+    </div>
+</aside>
+</body>
+</html>

@@ -7,25 +7,13 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/eco-quiz.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/eco-quiz(currentUser=${currentUser})}" class="tab active">Eco quiz</a>
-        </nav>
-        <form method="get" th:action="@{/eco-quiz}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('eco-quiz', '/eco-quiz')}"></aside>
+
+    <main class="main-content">
 
     <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
     <div class="page-head">

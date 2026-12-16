@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Currency Conversion</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('conversion', '/conversion')}"></aside>
+
+    <main class="main-content">
+        <section class="hero">
+            <div>
+                <h1>Currency Conversion</h1>
+                <p class="lead">Convert amounts across group and travel currencies for shared expenses.</p>
+            </div>
+        </section>
+
+        <section class="card" style="max-width: 640px;">
+            <form th:action="@{/conversion}" method="post" style="display: grid; gap: 14px;">
+                <input type="hidden" name="currentUser" th:value="${currentUser}">
+
+                <div class="form-group">
+                    <label for="amount">Amount</label>
+                    <input id="amount" type="number" step="0.01" min="0" name="amount" th:value="${amount}" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="fromCurrency">From</label>
+                    <select id="fromCurrency" name="fromCurrency">
+                        <option th:each="c : ${currencies}" th:value="${c}" th:text="${c}" th:selected="${c == fromCurrency}"></option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="toCurrency">To</label>
+                    <select id="toCurrency" name="toCurrency">
+                        <option th:each="c : ${currencies}" th:value="${c}" th:text="${c}" th:selected="${c == toCurrency}"></option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Convert</button>
+            </form>
+
+            <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid #e5e7eb;">
+                <strong>Converted Result:</strong>
+                <span th:text="${amount} + ' ' + ${fromCurrency} + ' = ' + ${convertedAmount} + ' ' + ${toCurrency}"></span>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Expense Negotiation Chat</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('negotiations', '/negotiations')}"></aside>
+
+    <main class="main-content">
+        <div class="page-head">
+            <h1>Expense Negotiation Chat</h1>
+            <p class="subtitle">Feature 10 — Discuss disputed charges, share proof references, and propose alternative splits per transaction.</p>
+        </div>
+
+        <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+        <section class="card">
+            <h2>Start Dispute Negotiation</h2>
+            <form th:action="@{/negotiations/create}" method="post" class="form-grid">
+                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                <div class="form-group">
+                    <label for="expenseTitle">Expense / Transaction</label>
+                    <input id="expenseTitle" type="text" name="expenseTitle" placeholder="e.g. Dinner bill #14 — Seafood Platter" required/>
+                </div>
+                <div class="form-group">
+                    <label for="disputedAmount">Total Expense Amount (৳)</label>
+                    <input id="disputedAmount" type="number" step="0.01" min="0.01" name="disputedAmount" required/>
+                </div>
+                <div class="form-group">
+                    <label for="proposedShare">Proposed Share (৳)</label>
+                    <input id="proposedShare" type="number" step="0.01" min="0.00" name="proposedShare" required/>
+                </div>
+                <div class="form-group">
+                    <label for="receiptRef">Receipt / Proof Reference</label>
+                    <input id="receiptRef" type="text" name="receiptRef" placeholder="e.g. Receipt #102 / photo note"/>
+                </div>
+                <div class="form-group span-2">
+                    <label for="openingNote">Opening Message</label>
+                    <input id="openingNote" type="text" name="openingNote" placeholder="Explain why you propose a different split..."/>
+                </div>
+                <div class="form-group btn-col">
+                    <button type="submit" class="btn btn-primary">Open Negotiation</button>
+                </div>
+            </form>
+        </section>
+
+        <div th:if="${threads.isEmpty()}" class="card empty-state">
+            <p>No expense negotiations open yet.</p>
+        </div>
+
+        <section th:each="t : ${threads}" class="card">
+            <div class="card-title-bar">
+                <div>
+                    <h2 th:text="${t.expenseTitle}">Expense</h2>
+                    <p class="meta">
+                        Started by <strong th:text="${t.createdBy}">Member</strong>
+                        · Total: <strong>৳<span th:text="${t.disputedAmount}">0.00</span></strong>
+                        · Current Proposed Share: <strong>৳<span th:text="${t.proposedShare}">0.00</span></strong>
+                        <span th:if="${t.receiptRef != null and !#strings.isEmpty(t.receiptRef)}"> · Proof: <span th:text="${t.receiptRef}"></span></span>
+                    </p>
+                </div>
+                <span class="badge" th:text="${t.status}">OPEN</span>
+            </div>
+
+            <div class="chat-log">
+                <div th:each="msg : ${t.messages}" class="chat-msg">
+                    <strong th:text="${msg.sender}">User</strong>:
+                    <span th:text="${msg.body}">Message</span>
+                    <span th:if="${msg.counterOffer != null}" class="badge">Offer: ৳<span th:text="${msg.counterOffer}"></span></span>
+                </div>
+            </div>
+
+            <form th:if="${t.status == 'OPEN'}" th:action="@{/negotiations/{id}/message(id=${t.id})}" method="post" class="form-grid" style="margin-top: 12px;">
+                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                <div class="form-group span-2">
+                    <input type="text" name="body" placeholder="Write a reply or split explanation..." required/>
+                </div>
+                <div class="form-group">
+                    <input type="number" step="0.01" min="0.00" name="counterOffer" placeholder="Counter share (৳, optional)"/>
+                </div>
+                <div class="form-group btn-col">
+                    <button type="submit" class="btn btn-primary">Send</button>
+                </div>
+            </form>
+
+            <div th:if="${t.status == 'OPEN'}" style="display: flex; gap: 8px; margin-top: 8px;">
+                <form th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
+                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                    <input type="hidden" name="decision" value="ACCEPTED"/>
+                    <button type="submit" class="btn btn-sm btn-primary">Accept Proposed Split</button>
+                </form>
+                <form th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
+                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                    <input type="hidden" name="decision" value="REJECTED"/>
+                    <button type="submit" class="btn btn-sm btn-subtle">Reject &amp; Close</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Temporary Group Membership</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('temp-members', '/temp-members')}"></aside>
+
+    <main class="main-content">
+        <div class="page-head">
+            <h1>Temporary Group Membership</h1>
+            <p class="subtitle">Feature 9 — Add trip or event guests, calculate final balances before departure, and archive automatically when finished.</p>
+        </div>
+
+        <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+        <section class="card">
+            <h2>Add Temporary Member</h2>
+            <form th:action="@{/temp-members/add}" method="post" class="form-grid">
+                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                <div class="form-group">
+                    <label for="memberName">Guest Name</label>
+                    <input id="memberName" type="text" name="memberName" placeholder="e.g. Rumi" required/>
+                </div>
+                <div class="form-group">
+                    <label for="eventLabel">Trip / Event / Project</label>
+                    <input id="eventLabel" type="text" name="eventLabel" placeholder="e.g. Cox's Bazar Weekend Trip" required/>
+                </div>
+                <div class="form-group">
+                    <label for="startDate">Start Date</label>
+                    <input id="startDate" type="date" name="startDate" th:value="${today}" required/>
+                </div>
+                <div class="form-group">
+                    <label for="endDate">End Date</label>
+                    <input id="endDate" type="date" name="endDate" required/>
+                </div>
+                <div class="form-group">
+                    <label for="finalBalance">Initial / Final Balance (৳)</label>
+                    <input id="finalBalance" type="number" step="0.01" name="finalBalance" value="0.00" required/>
+                </div>
+                <div class="form-group btn-col">
+                    <button type="submit" class="btn btn-primary">Add Guest Member</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="card-title-bar">
+                <h2>Temporary Members</h2>
+                <span class="meta" th:text="${memberships.size()} + ' record(s)'">0 records</span>
+            </div>
+
+            <div th:if="${memberships.isEmpty()}" class="empty-state">
+                <p>No temporary members registered yet.</p>
+            </div>
+
+            <table th:if="${!memberships.isEmpty()}" class="table">
+                <thead>
+                <tr>
+                    <th>Guest</th>
+                    <th>Event / Context</th>
+                    <th>Period</th>
+                    <th>Final Balance</th>
+                    <th>Status</th>
+                    <th>Settle &amp; Archive</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="m : ${memberships}">
+                    <td><strong th:text="${m.memberName}">Guest</strong></td>
+                    <td th:text="${m.eventLabel}">Trip</td>
+                    <td><span th:text="${m.startDate}"></span> — <span th:text="${m.endDate}"></span></td>
+                    <td><strong>৳<span th:text="${m.finalBalance}">0.00</span></strong></td>
+                    <td>
+                        <span th:if="${m.status == 'ACTIVE'}" class="badge badge-active">Active</span>
+                        <span th:if="${m.status != 'ACTIVE'}" class="badge badge-archived">Archived</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/temp-members/{id}/settle-archive(id=${m.id})}" method="post" class="inline-form">
+                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+                            <input type="number" step="0.01" name="finalBalance" th:value="${m.finalBalance}" class="input-sm"/>
+                            <input type="hidden" name="archiveNow" value="true"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:disabled="${m.status != 'ACTIVE'}">Settle &amp; Archive</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+</div>
+</body>
+</html>

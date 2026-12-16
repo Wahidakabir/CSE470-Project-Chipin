@@ -6,24 +6,13 @@
     <title>Chipin — Anomaly review</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
-            <a th:href="@{/trust(currentUser=${currentUser})}" class="tab">Trust score</a>
-            <a th:href="@{/anomalies(currentUser=${currentUser})}" class="tab active">Anomaly review</a>
-        </nav>
-        <form method="get" th:action="@{/anomalies}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('anomalies', '/anomalies')}"></aside>
+
+    <main class="main-content">
 
     <div class="page-head">
         <h1>Anomaly review</h1>
@@ -133,6 +122,8 @@
             </li>
         </ul>
     </section>
+
+    </main>
 </div>
 </body>
 </html>

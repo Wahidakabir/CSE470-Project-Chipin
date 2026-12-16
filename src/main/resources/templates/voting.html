@@ -5,8 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chipin - Expense Voting &amp; Approval</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('voting', '/voting')}"></aside>
+    <main class="main-content">
+
 <div class="container">
 
     <header class="top-bar">
@@ -18,14 +25,7 @@
                 require group consensus before entering the ledger.
             </p>
         </div>
-        <form method="get" th:action="@{/voting}" class="user-switcher">
-            <label for="currentUser">Acting as:</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+        </header>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
@@ -62,7 +62,7 @@
             </div>
 
             <div class="form-group full-width">
-                <button type="submit" class="btn btn-primary">Submit for Group Vote</button>
+                <button type="submit" class="btn btn-primar btn btn-primaryy">Submit for Group Vote</button>
             </div>
         </form>
     </section>
@@ -83,7 +83,7 @@
                 <div>
                     <h3 th:text="${p.title}">Title</h3>
                     <span class="meta">
-                        Proposed by <strong th:text="${p.proposedByUserId}">User</strong> •
+                        Proposed by <strong th:text="${p.proposedByUserId}">User</strong> ·
                         <span th:text="${p.approvalRule == 'UNANIMOUS' ? 'Unanimous' : 'Majority'}">Majority</span>
                     </span>
                 </div>
@@ -112,16 +112,16 @@
             <div class="voter-tags">
                 <span th:each="entry : ${p.votes}"
                       th:class="${entry.value == 'YES'} ? 'tag tag-yes' : 'tag tag-no'"
-                      th:text="${entry.key + (entry.value == 'YES' ? ' ✓' : ' ✗')}"></span>
+                      th:text="${entry.key + (entry.value == 'YES' ? ' — : ' —)}"></span>
             </div>
 
             <div th:if="${p.status == 'PENDING'}">
                 <form th:action="@{/voting/{id}/vote(id=${p.id})}" method="post" class="vote-actions">
                     <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                    <button type="submit" name="choice" value="YES" class="btn btn-yes"
-                            th:classappend="${myVote == 'YES'} ? 'selected'">👍 Vote YES</button>
-                    <button type="submit" name="choice" value="NO" class="btn btn-no"
-                            th:classappend="${myVote == 'NO'} ? 'selected'">👎 Vote NO</button>
+                    <button type="submit" name="choice" value="YES" class="btn btn-ye btn btn-primarys"
+                            th:classappend="${myVote == 'YES'} ? 'selected'">ðŸ‘ Vote YES</button>
+                    <button type="submit" name="choice" value="NO" class="btn btn-n btn btn-primaryo"
+                            th:classappend="${myVote == 'NO'} ? 'selected'">ðŸ‘Ž Vote NO</button>
                 </form>
                 <p class="hint" th:if="${myVote == null}">You haven't voted yet.</p>
                 <p class="hint" th:if="${myVote != null}">
@@ -131,6 +131,11 @@
             <p class="hint" th:if="${p.status != 'PENDING'}">Voting is closed.</p>
         </div>
     </section>
+
+    </main>
+</div>
+
+    </main>
 </div>
 </body>
 </html>

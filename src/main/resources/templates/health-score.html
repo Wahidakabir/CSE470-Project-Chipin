@@ -4,29 +4,23 @@
     <meta charset="UTF-8">
     <title>Chipin — Financial Health Score</title>
     <link rel="stylesheet" th:href="@{/css/health-score.css}">
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <div class="nav-tabs">
-        <a th:href="@{/voting(currentUser=${currentUser})}" class="nav-link">Feature 6: Expense Voting</a>
-        <a th:href="@{/emergency(currentUser=${currentUser})}" class="nav-link">Feature 7: Emergency Fund</a>
-        <a th:href="@{/health-score(currentUser=${currentUser})}" class="nav-link active">Feature 8: Health Score</a>
-    </div>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('health', '/health-score')}"></aside>
+    <main class="main-content">
 
+<div class="container">
     <header class="top-bar">
         <div>
             <h1>Chipin — Group Financial Health Score</h1>
             <p class="subtitle">Real-time financial wellness score computed from budget discipline, voting consensus, and emergency readiness.</p>
         </div>
 
-        <form method="get" th:action="@{/health-score}" class="user-switcher">
-            <label for="currentUser">Acting as:</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+        </header>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
@@ -75,7 +69,7 @@
         <form th:action="@{/health-score/budget}" method="post" class="budget-form">
             <input type="hidden" name="currentUser" th:value="${currentUser}"/>
             <input type="number" step="0.01" name="monthlyBudgetLimit" th:value="${report.monthlyBudgetLimit}" required/>
-            <button type="submit" class="btn btn-primary">Update Budget & Recalculate</button>
+            <button type="submit" class="btn btn-primar btn btn-primaryy">Update Budget & Recalculate</button>
         </form>
     </section>
 
@@ -98,6 +92,11 @@
             </ul>
         </div>
     </section>
+
+    </main>
+</div>
+
+    </main>
 </div>
 </body>
 </html>

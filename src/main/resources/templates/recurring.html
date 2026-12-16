@@ -4,30 +4,23 @@
     <meta charset="UTF-8">
     <title>Chipin — Recurring Expenses & Split Scheduler</title>
     <link rel="stylesheet" th:href="@{/css/recurring.css}">
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <div class="nav-tabs">
-        <a th:href="@{/voting(currentUser=${currentUser})}" class="nav-link">Feature 6: Expense Voting</a>
-        <a th:href="@{/emergency(currentUser=${currentUser})}" class="nav-link">Feature 7: Emergency Fund</a>
-        <a th:href="@{/health-score(currentUser=${currentUser})}" class="nav-link">Feature 8: Health Score</a>
-        <a th:href="@{/recurring(currentUser=${currentUser})}" class="nav-link active">Feature 9: Recurring Bills</a>
-    </div>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('recurring', '/recurring')}"></aside>
+    <main class="main-content">
 
+<div class="container">
     <header class="top-bar">
         <div>
             <h1>Chipin — Recurring Expenses & Split Scheduler</h1>
             <p class="subtitle">Automate repeating group bills (Wi-Fi, Rent, Utilities) with scheduled equal splits.</p>
         </div>
 
-        <form method="get" th:action="@{/recurring}" class="user-switcher">
-            <label for="currentUser">Acting as:</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+        </header>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
@@ -70,7 +63,7 @@
             </div>
 
             <div class="form-group" style="justify-content: flex-end;">
-                <button type="submit" class="btn btn-primary">Create Recurring Schedule</button>
+                <button type="submit" class="btn btn-primar btn-primaryy">Create Recurring Schedule</button>
             </div>
         </form>
     </section>
@@ -89,10 +82,10 @@
                     <h3 style="margin-top: 6px;" th:text="${item.title}"></h3>
                     <span class="meta">
                         Category: <strong th:text="${item.category}"></strong>
-                        • Paid by <strong th:text="${item.createdByUserId}"></strong>
-                        • Next Due: <strong th:text="${item.nextDueDate}"></strong>
+                        — Paid by <strong th:text="${item.createdByUserId}"></strong>
+                        — Next Due: <strong th:text="${item.nextDueDate}"></strong>
                         <span th:if="${item.lastProcessedDate != null}"
-                              th:text="' • Last Run: ' + ${item.lastProcessedDate}"></span>
+                              th:text="' — Last Run: ' + ${item.lastProcessedDate}"></span>
                     </span>
                 </div>
                 <div class="amount-badge">
@@ -112,17 +105,22 @@
             <div class="action-row">
                 <form th:if="${item.active}" th:action="@{/recurring/{id}/trigger(id=${item.id})}" method="post" style="display:inline;">
                     <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                    <button type="submit" class="btn btn-run">Run Billing Cycle Now</button>
+                    <button type="submit" class="btn btn-ru btn-primaryn">Run Billing Cycle Now</button>
                 </form>
 
                 <form th:action="@{/recurring/{id}/toggle(id=${item.id})}" method="post" style="display:inline;">
                     <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                    <button type="submit" class="btn btn-secondary"
+                    <button type="submit" class="btn btn-secondar btn-primaryy"
                             th:text="${item.active} ? 'Pause Schedule' : 'Resume Schedule'"></button>
                 </form>
             </div>
         </div>
     </section>
+
+    </main>
+</div>
+
+    </main>
 </div>
 </body>
 </html>

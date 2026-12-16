@@ -43,22 +43,8 @@ public class BudgetController {
     public String viewBudgetsPage(@RequestParam(defaultValue = "Mufliha") String currentUser,
                                   @RequestParam(required = false) Long budgetId,
                                   Model model) {
-        List<GroupBudget> budgets = budgetService.getBudgetsByGroupIdOrdered(DEFAULT_GROUP_ID);
-
+        List<GroupBudget> budgets = new ArrayList<>();
         GroupBudget selectedBudget = null;
-        if (budgetId != null) {
-            selectedBudget = budgets.stream()
-                    .filter(b -> b.getId().equals(budgetId))
-                    .findFirst()
-                    .orElse(null);
-        }
-        if (selectedBudget == null && !budgets.isEmpty()) {
-            selectedBudget = budgets.stream()
-                    .filter(b -> b.getStatus() == BudgetStatus.ACTIVE || b.getStatus() == BudgetStatus.EXCEEDED)
-                    .findFirst()
-                    .orElse(budgets.get(0));
-        }
-
         List<CategoryResponseDTO> categoryViews = new ArrayList<>();
         List<BudgetExpense> expenses = new ArrayList<>();
         BigDecimal totalAllocated = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -68,18 +54,36 @@ public class BudgetController {
         boolean isBudgetOverrun = false;
         BigDecimal budgetOverrunAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
-        if (selectedBudget != null) {
-            Long bId = selectedBudget.getId();
-            totalAllocated = budgetService.calculateTotalAllocatedAmount(bId);
-            unallocated = budgetService.calculateUnallocatedAmount(bId);
-            totalSpent = budgetExpenseService.calculateTotalBudgetSpending(bId);
-            remainingLimit = budgetExpenseService.calculateRemainingBudgetAmount(bId);
-            isBudgetOverrun = budgetExpenseService.isBudgetOverrun(bId);
-            budgetOverrunAmount = budgetExpenseService.getBudgetOverrunAmount(bId);
+        try {
+            budgets = budgetService.getBudgetsByGroupIdOrdered(DEFAULT_GROUP_ID);
 
-            categoryViews = budgetExpenseService.getCategorySpendingViews(bId);
+            if (budgetId != null) {
+                selectedBudget = budgets.stream()
+                        .filter(b -> b.getId() != null && b.getId().equals(budgetId))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (selectedBudget == null && !budgets.isEmpty()) {
+                selectedBudget = budgets.stream()
+                        .filter(b -> b.getStatus() == BudgetStatus.ACTIVE || b.getStatus() == BudgetStatus.EXCEEDED)
+                        .findFirst()
+                        .orElse(budgets.get(0));
+            }
 
-            expenses = budgetExpenseService.getExpensesByBudgetId(bId);
+            if (selectedBudget != null && selectedBudget.getId() != null) {
+                Long bId = selectedBudget.getId();
+                totalAllocated = budgetService.calculateTotalAllocatedAmount(bId);
+                unallocated = budgetService.calculateUnallocatedAmount(bId);
+                totalSpent = budgetExpenseService.calculateTotalBudgetSpending(bId);
+                remainingLimit = budgetExpenseService.calculateRemainingBudgetAmount(bId);
+                isBudgetOverrun = budgetExpenseService.isBudgetOverrun(bId);
+                budgetOverrunAmount = budgetExpenseService.getBudgetOverrunAmount(bId);
+                categoryViews = budgetExpenseService.getCategorySpendingViews(bId);
+                expenses = budgetExpenseService.getExpensesByBudgetId(bId);
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            model.addAttribute("errorMessage", "Could not load budget data: " + ex.getMessage());
         }
 
         model.addAttribute("budgets", budgets);

@@ -8,41 +8,13 @@
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/debts.css}">
     <link rel="stylesheet" th:href="@{/css/verifications.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab active">Payment verification</a>
-            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
-            <a th:href="@{/reminders(currentUser=${currentUser})}" class="tab">Debt reminders</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
-            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/verifications}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('verifications', '/verifications')}"></aside>
+
+    <main class="main-content">
 
     <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
 
@@ -97,7 +69,7 @@
                     <span>Evidence Document:</span>
                     <a th:href="@{/verifications/{id}/evidence(id=${claim.id}, currentUser=${currentUser})}"
                        target="_blank" class="evidence-btn">
-                        📎 View <span th:text="${claim.fileType}"></span> (<span th:text="${claim.originalFileName}"></span>)
+                        ðŸ“Ž View <span th:text="${claim.fileType}"></span> (<span th:text="${claim.originalFileName}"></span>)
                     </a>
                 </div>
 
@@ -239,7 +211,7 @@
                 <div class="evidence-thumb-container">
                     <a th:href="@{/verifications/{id}/evidence(id=${c.id}, currentUser=${currentUser})}"
                        target="_blank" class="evidence-btn">
-                        📎 View Uploaded Evidence (<span th:text="${c.originalFileName}"></span>)
+                        ðŸ“Ž View Uploaded Evidence (<span th:text="${c.originalFileName}"></span>)
                     </a>
                 </div>
 
@@ -258,7 +230,7 @@
     <!-- SECTION 4: ADMIN DISPUTE CENTER (Admin Only) -->
     <section style="margin-top: 32px;" th:if="${isAdmin}">
         <h2 class="section-title">
-            🛡️ Administrator Dispute Review Center
+            ðŸ›¡ï¸ Administrator Dispute Review Center
             <span class="badge badge-info" th:text="${#lists.size(disputedClaims)}">0</span>
         </h2>
 
@@ -296,7 +268,7 @@
                 <div class="evidence-thumb-container">
                     <a th:href="@{/verifications/{id}/evidence(id=${d.id}, currentUser=${currentUser})}"
                        target="_blank" class="evidence-btn">
-                        📎 Inspect Payment Evidence (<span th:text="${d.originalFileName}"></span>)
+                        ðŸ“Ž Inspect Payment Evidence (<span th:text="${d.originalFileName}"></span>)
                     </a>
                 </div>
 
@@ -360,6 +332,9 @@
             </table>
         </div>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

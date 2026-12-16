@@ -51,40 +51,57 @@ public class InstallmentPlanController {
                                        @RequestParam(required = false) String prefillTo,
                                        @RequestParam(required = false) BigDecimal prefillAmount,
                                        Model model) {
-        List<InstallmentPlanResponseDTO> allPlans = installmentPlanService.getPlanDtosForGroup(DEFAULT_GROUP_ID, currentUser);
+        String safeUser = (currentUser != null && !currentUser.isBlank()) ? currentUser.trim() : "Mufliha";
+        List<InstallmentPlanResponseDTO> pendingForCreditor = java.util.Collections.emptyList();
+        List<InstallmentPlanResponseDTO> activePlans = java.util.Collections.emptyList();
+        List<InstallmentPlanResponseDTO> historyPlans = java.util.Collections.emptyList();
+        List<InstallmentPlanResponseDTO> myPendingRequests = java.util.Collections.emptyList();
+        Object overview = null;
 
-        List<InstallmentPlanResponseDTO> pendingForCreditor = allPlans.stream()
-                .filter(p -> p.getStatus() == InstallmentPlanStatus.PENDING_APPROVAL
-                        && currentUser.trim().equalsIgnoreCase(p.getToUserId()))
-                .toList();
+        try {
+            List<InstallmentPlanResponseDTO> allPlans = installmentPlanService.getPlanDtosForGroup(DEFAULT_GROUP_ID, safeUser);
+            if (allPlans != null) {
+                pendingForCreditor = allPlans.stream()
+                        .filter(p -> p.getStatus() == InstallmentPlanStatus.PENDING_APPROVAL
+                                && safeUser.equalsIgnoreCase(p.getToUserId()))
+                        .toList();
 
-        List<InstallmentPlanResponseDTO> activePlans = allPlans.stream()
-                .filter(p -> p.getStatus() == InstallmentPlanStatus.ACTIVE)
-                .toList();
+                activePlans = allPlans.stream()
+                        .filter(p -> p.getStatus() == InstallmentPlanStatus.ACTIVE)
+                        .toList();
 
-        List<InstallmentPlanResponseDTO> historyPlans = allPlans.stream()
-                .filter(p -> p.getStatus() == InstallmentPlanStatus.COMPLETED
-                        || p.getStatus() == InstallmentPlanStatus.REJECTED
-                        || p.getStatus() == InstallmentPlanStatus.CANCELLED)
-                .toList();
+                historyPlans = allPlans.stream()
+                        .filter(p -> p.getStatus() == InstallmentPlanStatus.COMPLETED
+                                || p.getStatus() == InstallmentPlanStatus.REJECTED
+                                || p.getStatus() == InstallmentPlanStatus.CANCELLED)
+                        .toList();
 
-        List<InstallmentPlanResponseDTO> myPendingRequests = allPlans.stream()
-                .filter(p -> p.getStatus() == InstallmentPlanStatus.PENDING_APPROVAL
-                        && currentUser.trim().equalsIgnoreCase(p.getFromUserId()))
-                .toList();
+                myPendingRequests = allPlans.stream()
+                        .filter(p -> p.getStatus() == InstallmentPlanStatus.PENDING_APPROVAL
+                                && safeUser.equalsIgnoreCase(p.getFromUserId()))
+                        .toList();
+            }
+        } catch (Exception ex) {
+            model.addAttribute("errorMessage", "Could not load installment plans: " + ex.getMessage());
+        }
 
-        model.addAttribute("currentUser", currentUser);
+        try {
+            overview = debtService.getOverview(DEFAULT_GROUP_ID, DEMO_MEMBERS);
+        } catch (Exception ignored) {
+        }
+
+        model.addAttribute("currentUser", safeUser);
         model.addAttribute("members", DEMO_MEMBERS);
         model.addAttribute("frequencies", InstallmentFrequency.values());
         model.addAttribute("pendingForCreditor", pendingForCreditor);
         model.addAttribute("myPendingRequests", myPendingRequests);
         model.addAttribute("activePlans", activePlans);
         model.addAttribute("historyPlans", historyPlans);
-        model.addAttribute("overview", debtService.getOverview(DEFAULT_GROUP_ID, DEMO_MEMBERS));
+        model.addAttribute("overview", overview);
 
         if (!model.containsAttribute("planForm")) {
             RequestInstallmentPlanRequest form = new RequestInstallmentPlanRequest();
-            form.setFromUserId(currentUser);
+            form.setFromUserId(safeUser);
             form.setToUserId(prefillTo);
             form.setTotalDebtAmount(prefillAmount);
             form.setFrequency(InstallmentFrequency.MONTHLY);
@@ -93,7 +110,6 @@ public class InstallmentPlanController {
         }
         return "installments";
     }
-
     @PostMapping("/request")
     public String requestInstallmentPlan(@RequestParam String currentUser,
                                          @Valid @ModelAttribute("planForm") RequestInstallmentPlanRequest form,
