@@ -39,6 +39,10 @@ public class AnomalyRuleSeeder implements ApplicationRunner {
                 "Bill shares that differ from the bill total by more than this amount are flagged.");
         seed("APPROVAL_RING", "3",
                 "Two members approving each other's proposals this many times within 30 days is flagged.");
+        seed("PLANTING_BURST", "5", 
+                       "Flags the planting batch that makes a member exceed the allowed number of batches within 10 minutes." );
+        seed("PLANTING_FASTER_THAN_EARNING", "1",
+                "Flags a planting batch that spends more credits than the member earned in the 24 hours before it.");
     }
 
     private void seed(String ruleName, String value, String description) {

@@ -83,6 +83,28 @@ public class TrustService {
                 "Reversal of " + original.getEventType().getLabel() + " (event #" + eventId + "). " + why,
                 "TRUST_EVENT", eventId, "REVERSAL:" + eventId, eventId);
     }
+    // Feature 19: a reward whose points are chosen by the caller. The points are stored on the event,
+    // so a later change to the setting never alters a reward already paid.
+    @Transactional
+    public TrustEvent recordWeightedEvent(String groupId, String userId, TrustEventType type, int points,
+                                          String detail, String sourceType, Long sourceId) {
+        requireText(groupId, "Group is missing.");
+        requireKnown(userId);
+        if (type != TrustEventType.WEEKLY_TREE_WINNER) {
+            throw new IllegalArgumentException("Only the weekly tree winner reward takes a chosen point value.");
+        }
+        if (points <= 0 || points > 20) {
+            throw new IllegalArgumentException("The reward must be between 1 and 20 points.");
+        }
+        String why = requireDetail(detail);
+        requireText(sourceType, "Name the record for this reward.");
+        if (sourceId == null) {
+            throw new IllegalArgumentException("Name the record for this reward.");
+        }
+        String source = sourceType.trim();
+        return storeOnce(groupId, userId, type, points, type.getLabel() + ". " + why, source, sourceId,
+                source + ":" + sourceId + ":" + type.name(), null);
+    }
 
     // ---------- Reading ----------
 

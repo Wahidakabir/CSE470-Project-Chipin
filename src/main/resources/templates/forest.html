@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Forest</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+</head>
+<body>
+<div class="container">
+    <header class="appbar">
+        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+        <nav class="tabs" aria-label="Chipin features">
+            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
+            <a th:href="@{/forest(currentUser=${currentUser})}" class="tab active">Forest</a>
+        </nav>
+        <form method="get" th:action="@{/forest}" class="user-switcher">
+            <label for="currentUser">Acting as</label>
+            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
+                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
+                        th:selected="${m == currentUser}"></option>
+            </select>
+        </form>
+    </header>
+
+    <div class="page-head">
+        <h1>Forest</h1>
+        <p class="subtitle">Plant trees with green credits. Each member can plant a limited number each week, and the member who plants the most that week wins a trust reward.</p>
+        <p class="meta">Trees are planted from credits you earned. Credits never convert to money.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="stat-grid">
+        <div class="stat-card"><span class="stat-label">Green credits</span><span class="stat-value" th:text="${balance}">0.00</span></div>
+        <div class="stat-card"><span class="stat-label">Trees this week</span><span class="stat-value" th:text="${treesThisWeek}">0</span></div>
+        <div class="stat-card"><span class="stat-label">Trees in total</span><span class="stat-value" th:text="${treesEver}">0</span></div>
+    </section>
+
+    <section class="card">
+        <h2>Plant trees</h2>
+        <p class="meta" th:text="'Each tree costs ' + ${perTree} + ' credits. You can plant ' + ${roomThisWeek} + ' more this week (limit ' + ${weeklyCap} + ').'"></p>
+        <form th:action="@{/forest/plant}" method="post" class="plant-form" id="plantForm">
+            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+            <label for="count">Number of trees</label>
+            <input id="count" type="number" name="count" min="1" step="1" value="1" required/>
+            <p class="hint" id="costLine" th:attr="data-per-tree=${perTree}">Cost: <strong id="costValue"></strong> credits</p>
+            <button type="submit" class="btn btn-primary">Plant trees</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>This week's leaderboard</h2>
+        <p class="meta" th:text="'Week starting ' + ${#temporals.format(weekStart, 'EEE dd MMM yyyy')} + ' (Dhaka time). The week runs Monday to Sunday.'"></p>
+        <table class="data-table">
+            <thead><tr><th>Member</th><th class="num">Trees</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${leaderboard}">
+                <td th:text="${row.userId}">Afifa</td>
+                <td class="num" th:text="${row.trees}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>Last 4 weeks</h2>
+        <table class="data-table">
+            <thead><tr><th>Week starting</th><th>Result</th><th>Winner</th><th class="num">Top trees</th></tr></thead>
+            <tbody>
+            <tr th:each="w : ${history}">
+                <td th:text="${#temporals.format(w.weekStart, 'dd MMM yyyy')}">01 Jan 2026</td>
+                <td th:text="${w.statusText}">Winner</td>
+                <td th:text="${w.winner}">Afifa</td>
+                <td class="num" th:text="${w.topTrees}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+
+<script>
+    // Shows the cost of the chosen number of trees before the form is submitted.
+    (function () {
+        var count = document.getElementById('count');
+        var cost = document.getElementById('costValue');
+        var perTree = parseInt(document.getElementById('costLine').getAttribute('data-per-tree'), 10);
+        function update() {
+            var n = parseInt(count.value, 10);
+            cost.textContent = isNaN(n) || n < 1 ? '0' : String(n * perTree);
+        }
+        count.addEventListener('input', update);
+        update();
+    })();
+</script>
+</body>
+</html>
