@@ -7,38 +7,13 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/savings.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
-            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab active">Savings goals</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/savings}" class="user-switcher">
-            <input th:if="${selectedGoal != null}" type="hidden" name="goalId" th:value="${selectedGoal.id}"/>
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('savings', '/savings')}"></aside>
+
+    <main class="main-content">
 
     <div class="page-head">
         <h1>Collaborative savings goals</h1>
@@ -81,7 +56,7 @@
             <div class="stat-card">
                 <div class="stat-card-header">
                     <span class="stat-label">Target amount</span>
-                    <span class="stat-icon">🎯</span>
+                    <span class="stat-icon">ðŸŽ¯</span>
                 </div>
                 <div class="stat-value">৳<span th:text="${selectedGoal.targetAmount}">0.00</span></div>
                 <span class="stat-subtext">Overall target budget</span>
@@ -89,7 +64,7 @@
             <div class="stat-card stat-card-saved">
                 <div class="stat-card-header">
                     <span class="stat-label">Current saved</span>
-                    <span class="stat-icon">💰</span>
+                    <span class="stat-icon">ðŸ’°</span>
                 </div>
                 <div class="stat-value text-brand">৳<span th:text="${selectedGoal.currentAmount}">0.00</span></div>
                 <span class="stat-subtext">Total deposited so far</span>
@@ -97,7 +72,7 @@
             <div class="stat-card">
                 <div class="stat-card-header">
                     <span class="stat-label">Remaining amount</span>
-                    <span class="stat-icon">⏳</span>
+                    <span class="stat-icon">—</span>
                 </div>
                 <div class="stat-value">৳<span th:text="${selectedGoal.remainingAmount}">0.00</span></div>
                 <span class="stat-subtext">Needed to complete goal</span>
@@ -105,7 +80,7 @@
             <div class="stat-card stat-card-progress">
                 <div class="stat-card-header">
                     <span class="stat-label">Progress</span>
-                    <span class="stat-icon">📈</span>
+                    <span class="stat-icon">ðŸ“ˆ</span>
                 </div>
                 <div class="stat-value"><span th:text="${selectedGoal.progressPercentage}">0</span>%</div>
                 <span class="stat-subtext">Completion percentage</span>
@@ -143,7 +118,7 @@
                      th:classappend="${m.achieved ? 'milestone-achieved' : 'milestone-pending'}">
                     <div class="milestone-header">
                         <span class="milestone-pct" th:text="${m.percentage} + '%'">25%</span>
-                        <span th:if="${m.achieved}" class="milestone-badge milestone-badge-achieved">✓ Achieved</span>
+                        <span th:if="${m.achieved}" class="milestone-badge milestone-badge-achieved">— Achieved</span>
                         <span th:if="${!m.achieved}" class="milestone-badge milestone-badge-pending">Pending</span>
                     </div>
                     <div class="milestone-amount-label">Required target</div>
@@ -279,6 +254,9 @@
             <button type="submit" class="btn btn-brand">Create goal</button>
         </form>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

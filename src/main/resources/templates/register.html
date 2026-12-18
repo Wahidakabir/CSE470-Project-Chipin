@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Sign Up</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <style>
+        .auth-page {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 460px;
+        }
+        .auth-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .auth-tabs {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+            font-size: 0.95rem;
+        }
+        .pw-rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+        .pw-rules li { color: var(--ink-3, #6b6b80); padding-left: 22px; position: relative; }
+        .pw-rules li::before { content: "\2022"; position: absolute; left: 6px; }
+        .pw-rules li.ok { color: #1f7a4d; }
+        .pw-rules li.ok::before { content: "\2713"; left: 4px; font-weight: 700; }
+    </style>
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="auth-page">
+    <section class="card auth-card">
+        <div class="auth-brand">
+            <span class="brand-logo">C</span>
+            <div>
+                <h1 style="margin:0; font-size:1.4rem;">Create Your Account</h1>
+                <p class="subtitle" style="margin:0;">Sign up with Gmail and password to enter your dashboard</p>
+            </div>
+        </div>
+
+        <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+        <form th:action="@{/register}" method="post" class="form-grid" style="grid-template-columns: 1fr;">
+            <div class="form-group">
+                <label for="gmail">Gmail Address</label>
+                <input id="gmail" type="email" name="gmail" placeholder="saba@gmail.com" required/>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" minlength="8" maxlength="64"
+                       placeholder="Create a strong password" autocomplete="new-password" required/>
+                <ul class="pw-rules" id="pwRules" aria-live="polite">
+                    <li data-rule="length">At least 8 characters</li>
+                    <li data-rule="lower">One lowercase letter</li>
+                    <li data-rule="upper">One uppercase letter</li>
+                    <li data-rule="number">One number</li>
+                    <li data-rule="symbol">One symbol, like ! @ # $ %</li>
+                </ul>
+            </div>
+            <div class="form-group">
+                <label for="displayName">Your Name (optional)</label>
+                <input id="displayName" type="text" name="displayName" placeholder="e.g. Saba"/>
+            </div>
+            <div class="form-group">
+                <label for="groupName">Group Name (optional — leave blank for private account)</label>
+                <input id="groupName" type="text" name="groupName" placeholder="e.g. flatmates or trip-coxs"/>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Sign Up &amp; Go to Dashboard</button>
+        </form>
+
+        <div class="auth-tabs">
+            <span>Already have an account?</span>
+            <a th:href="@{/login}">Log in</a>
+        </div>
+    </section>
+</div>
+<script>
+    // Ticks off each password rule as it is met. The server checks the same rules again.
+    (function () {
+        var input = document.getElementById('password');
+        var rules = {
+            length: function (v) { return v.length >= 8; },
+            lower: function (v) { return /[a-z]/.test(v); },
+            upper: function (v) { return /[A-Z]/.test(v); },
+            number: function (v) { return /[0-9]/.test(v); },
+            symbol: function (v) { return /[^A-Za-z0-9\s]/.test(v); }
+        };
+        function update() {
+            var v = input.value, all = true;
+            document.querySelectorAll('#pwRules li').forEach(function (li) {
+                var ok = rules[li.getAttribute('data-rule')](v);
+                li.classList.toggle('ok', ok);
+                if (!ok) { all = false; }
+            });
+            input.setCustomValidity(all && !/\s/.test(v) ? '' : 'Please meet all the password rules.');
+        }
+        input.addEventListener('input', update);
+        update();
+    })();
+</script>
+</body>
+</html>

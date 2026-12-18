@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @Controller
-@RequestMapping("/health-score")
+@RequestMapping({"/health-score", "/health"})
 public class HealthScoreController {
 
     private final HealthScoreService healthScoreService;

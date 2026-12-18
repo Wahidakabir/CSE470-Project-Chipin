@@ -8,42 +8,13 @@
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/debts.css}">
     <link rel="stylesheet" th:href="@{/css/reminders.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
-            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab">Installments</a>
-            <a th:href="@{/reminders(currentUser=${currentUser})}" class="tab active">Debt reminders</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
-            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/reminders}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('reminders', '/reminders')}"></aside>
+
+    <main class="main-content">
 
     <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
@@ -69,19 +40,19 @@
     <section class="reminders-summary-grid">
         <div class="summary-tile danger">
             <span class="summary-label">Total Overdue Amount</span>
-            <span class="summary-value" th:text="${dashboard.totalOverdueAmountFormatted}">৳0.00</span>
+            <span class="summary-value" th:text="${dashboard != null ? dashboard.totalOverdueAmountFormatted : null}">৳0.00</span>
         </div>
         <div class="summary-tile">
             <span class="summary-label">Overdue Obligations</span>
-            <span class="summary-value" th:text="${dashboard.overdueCount}">0</span>
+            <span class="summary-value" th:text="${dashboard != null ? dashboard.overdueCount : null}">0</span>
         </div>
         <div class="summary-tile">
             <span class="summary-label">Due Today / Due Soon</span>
-            <span class="summary-value" th:text="${dashboard.dueTodayCount + dashboard.dueSoonCount}">0</span>
+            <span class="summary-value" th:text="${dashboard != null ? (dashboard.dueTodayCount + dashboard.dueSoonCount) : 0}">0</span>
         </div>
         <div class="summary-tile">
             <span class="summary-label">Your Unacknowledged Reminders</span>
-            <span class="summary-value" th:text="${dashboard.unreadReminderCountForUser}">0</span>
+            <span class="summary-value" th:text="${dashboard != null ? dashboard.unreadReminderCountForUser : null}">0</span>
         </div>
     </section>
 
@@ -89,14 +60,14 @@
     <section>
         <h2 class="section-title">
             Overdue Debts &amp; Installments
-            <span class="badge badge-danger" th:text="${dashboard.overdueCount}">0</span>
+            <span class="badge badge-danger" th:text="${dashboard != null ? dashboard.overdueCount : null}">0</span>
         </h2>
 
-        <div th:if="${#lists.isEmpty(dashboard.overdueItems)}" class="card">
+        <div th:if="${dashboard == null or #lists.isEmpty(dashboard.overdueItems)}" class="card">
             <p class="hint">No overdue balances right now. Settled debts are never marked overdue.</p>
         </div>
 
-        <div class="card table-wrap" th:if="${!#lists.isEmpty(dashboard.overdueItems)}">
+        <div class="card table-wrap" th:if="${dashboard != null and !#lists.isEmpty(dashboard.overdueItems)}">
             <table class="data-table">
                 <thead>
                 <tr>
@@ -113,7 +84,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="item : ${dashboard.overdueItems}">
+                <tr th:each="item : ${dashboard != null ? dashboard.overdueItems : null}">
                     <td th:text="${item.groupId}">group_01</td>
                     <td><strong th:text="${item.fromUserId}">Debtor</strong></td>
                     <td th:text="${item.toUserId}">Creditor</td>
@@ -155,14 +126,14 @@
     <section>
         <h2 class="section-title">
             Upcoming &amp; Scheduled Obligations
-            <span class="badge badge-info" th:text="${#lists.size(dashboard.upcomingItems)}">0</span>
+            <span class="badge badge-info" th:text="${dashboard != null ? #lists.size(dashboard.upcomingItems) : 0}">0</span>
         </h2>
 
-        <div th:if="${#lists.isEmpty(dashboard.upcomingItems)}" class="card">
+        <div th:if="${dashboard == null or #lists.isEmpty(dashboard.upcomingItems)}" class="card">
             <p class="hint">No upcoming unpaid debts found in this group.</p>
         </div>
 
-        <div class="card table-wrap" th:if="${!#lists.isEmpty(dashboard.upcomingItems)}">
+        <div class="card table-wrap" th:if="${dashboard != null and !#lists.isEmpty(dashboard.upcomingItems)}">
             <table class="data-table">
                 <thead>
                 <tr>
@@ -178,7 +149,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="item : ${dashboard.upcomingItems}">
+                <tr th:each="item : ${dashboard != null ? dashboard.upcomingItems : null}">
                     <td><strong th:text="${item.fromUserId}">Debtor</strong></td>
                     <td th:text="${item.toUserId}">Creditor</td>
                     <td>
@@ -263,7 +234,7 @@
             <span class="badge badge-info" th:text="${#lists.size(history)}">0</span>
         </h2>
 
-        <form method="get" th:action="@{/reminders}" class="filter-bar" th:if="${dashboard.admin}">
+        <form method="get" th:action="@{/reminders}" class="filter-bar" th:if="${dashboard != null ? dashboard.admin : null}">
             <input type="hidden" name="currentUser" th:value="${currentUser}">
             <label for="recipientFilter">Filter by recipient:</label>
             <select id="recipientFilter" name="recipientFilter" onchange="this.form.submit()">
@@ -318,6 +289,9 @@
             </table>
         </div>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

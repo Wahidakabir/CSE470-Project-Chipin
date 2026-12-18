@@ -8,41 +8,13 @@
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/debts.css}">
     <link rel="stylesheet" th:href="@{/css/installments.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/verifications(currentUser=${currentUser})}" class="tab">Payment verification</a>
-            <a th:href="@{/installments(currentUser=${currentUser})}" class="tab active">Installments</a>
-            <a th:href="@{/reminders(currentUser=${currentUser})}" class="tab">Debt reminders</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <a th:href="@{/budgets(currentUser=${currentUser})}" class="tab">Group budgets</a>
-            <a th:href="@{/savings(currentUser=${currentUser})}" class="tab">Savings goals</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/installments}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('installments', '/installments')}"></aside>
+
+    <main class="main-content">
     
     <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
@@ -62,14 +34,14 @@
     <section>
         <h2 class="section-title">
             Pending Plan Approvals for You
-            <span class="badge badge-warning" th:text="${#lists.size(pendingForCreditor)}">0</span>
+            <span class="badge badge-warning" th:text="${#lists.size(pendingForCreditor != null ? pendingForCreditor : #lists.emptyList())}">0</span>
         </h2>
 
-        <div th:if="${#lists.isEmpty(pendingForCreditor)}" class="card">
+        <div th:if="${#lists.isEmpty(pendingForCreditor != null ? pendingForCreditor : #lists.emptyList())}" class="card">
             <p class="hint">No pending installment plan requests awaiting your approval.</p>
         </div>
 
-        <div class="installments-grid" th:if="${!#lists.isEmpty(pendingForCreditor)}">
+        <div class="installments-grid" th:if="${!#lists.isEmpty(pendingForCreditor != null ? pendingForCreditor : #lists.emptyList())}">
             <div class="plan-card" th:each="plan : ${pendingForCreditor}">
                 <div class="plan-header">
                     <div>
@@ -182,7 +154,7 @@
     </section>
 
     <!-- MY PENDING REQUESTS -->
-    <section th:if="${!#lists.isEmpty(myPendingRequests)}" style="margin-top: 28px;">
+    <section th:if="${!#lists.isEmpty(myPendingRequests != null ? myPendingRequests : #lists.emptyList())}" style="margin-top: 28px;">
         <h2 class="section-title">Your Pending Requests</h2>
         <div class="installments-grid">
             <div class="plan-card" th:each="plan : ${myPendingRequests}">
@@ -208,14 +180,14 @@
     <section style="margin-top: 28px;">
         <h2 class="section-title">
             Active Installment Schedules
-            <span class="badge badge-info" th:text="${#lists.size(activePlans)}">0</span>
+            <span class="badge badge-info" th:text="${#lists.size(activePlans != null ? activePlans : #lists.emptyList())}">0</span>
         </h2>
 
-        <div th:if="${#lists.isEmpty(activePlans)}" class="card">
+        <div th:if="${#lists.isEmpty(activePlans != null ? activePlans : #lists.emptyList())}" class="card">
             <p class="hint">No active installment schedules right now.</p>
         </div>
 
-        <div class="installments-grid" th:if="${!#lists.isEmpty(activePlans)}">
+        <div class="installments-grid" th:if="${!#lists.isEmpty(activePlans != null ? activePlans : #lists.emptyList())}">
             <div class="plan-card" th:each="plan : ${activePlans}">
                 <div class="plan-header">
                     <div>
@@ -347,8 +319,8 @@
     <section style="margin-top: 28px;">
         <h2 class="section-title">Completed &amp; Past Plans</h2>
         <div class="card">
-            <p th:if="${#lists.isEmpty(historyPlans)}" class="hint">No completed, rejected, or cancelled installment plans yet.</p>
-            <table class="data-table" th:if="${!#lists.isEmpty(historyPlans)}">
+            <p th:if="${#lists.isEmpty(historyPlans != null ? historyPlans : #lists.emptyList())}" class="hint">No completed, rejected, or cancelled installment plans yet.</p>
+            <table class="data-table" th:if="${!#lists.isEmpty(historyPlans != null ? historyPlans : #lists.emptyList())}">
                 <thead>
                 <tr>
                     <th>Plan</th>
@@ -377,6 +349,9 @@
             </table>
         </div>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

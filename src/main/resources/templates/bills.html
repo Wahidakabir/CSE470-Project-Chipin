@@ -7,37 +7,13 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/bills.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/debts(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
-            <a th:href="@{/debts(currentUser=${currentUser})}" class="tab">Debts</a>
-            <a th:href="@{/bills(currentUser=${currentUser})}" class="tab active">Itemized bills</a>
-            <a th:href="@{/roundup(currentUser=${currentUser})}" class="tab">Round-up</a>
-            <a th:href="@{/settlement-scheduler(currentUser=${currentUser})}" class="tab">Scheduler</a>
-            <a th:href="@{/assets(currentUser=${currentUser})}" class="tab">Shared assets</a>
-            <details class="more">
-                <summary class="tab">Team features</summary>
-                <div class="more-menu">
-                    <a th:href="@{/voting(currentUser=${currentUser})}">Expense voting</a>
-                    <a th:href="@{/emergency(currentUser=${currentUser})}">Emergency fund</a>
-                    <a th:href="@{/health-score(currentUser=${currentUser})}">Health score</a>
-                    <a th:href="@{/recurring(currentUser=${currentUser})}">Recurring bills</a>
-                    <a th:href="@{/receipts(currentUser=${currentUser})}">Receipt vault</a>
-                </div>
-            </details>
-        </nav>
-        <form method="get" th:action="@{/bills}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('bills', '/bills')}"></aside>
+
+    <main class="main-content">
 
     <div class="page-head">
         <h1>Itemized bills</h1>
@@ -110,7 +86,7 @@
                     <h3 th:text="${v.bill.title}"></h3>
                     <span class="meta">
                         Paid by <strong th:text="${v.bill.paidByUserId}"></strong>
-                        • <span th:text="${v.bill.billDate}"></span>
+                        · <span th:text="${v.bill.billDate}"></span>
                     </span>
                 </div>
                 <div class="amount-badge">
@@ -179,7 +155,7 @@
                 <span>Tax: <strong th:text="'৳' + ${v.bill.tax}"></strong></span>
                 <span>Service: <strong th:text="'৳' + ${v.bill.serviceCharge}"></strong></span>
                 <span>Tip: <strong th:text="'৳' + ${v.bill.tip}"></strong></span>
-                <span>Discount: <strong th:text="'−৳' + ${v.bill.discount}"></strong></span>
+                <span>Discount: <strong th:text="'—' + ${v.bill.discount}"></strong></span>
             </div>
 
             <!-- Who owes what -->
@@ -220,6 +196,9 @@
             </div>
         </div>
     </section>
+
+    </main>
 </div>
 </body>
 </html>
+

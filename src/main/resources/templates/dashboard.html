@@ -7,175 +7,290 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar dash-bar">
-        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('dashboard', '/dashboard')}"></aside>
 
-        <div class="menu" id="menu">
-            <button type="button" class="menu-button" id="menuButton" aria-haspopup="true"
-                    aria-expanded="false" aria-controls="menuPanel">
-                Menu
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6"/>
-                </svg>
-            </button>
-            <nav class="menu-panel" id="menuPanel" aria-label="All features" hidden>
-                <div class="menu-section" th:each="section : ${sections}">
-                    <h2 class="menu-title" th:text="${section.title}">Settle up</h2>
-                    <a th:each="f : ${section.features}" th:href="${f.path + '?currentUser=' + currentUser}"
-                       th:text="${f.name}">Debt simplification</a>
+    <main class="main-content">
+        <div th:if="${successMessage != null}" class="alert alert-success" th:text="${successMessage}" style="margin-bottom:14px;"></div>
+        <div th:if="${errorMessage != null}" class="alert alert-error" th:text="${errorMessage}" style="margin-bottom:14px;"></div>
+        <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}" style="margin-bottom:14px;"></div>
+
+        <section class="pastel-hero">
+            <div>
+                <h1><span id="greeting">Hi</span>, <span th:text="${currentUser}">Sabah</span></h1>
+                <p class="lead" th:if="${summary != null and summary.settledUp}">
+                    The group is settled up. Select a category in the sidebar to view features.
+                </p>
+                <p class="lead" th:unless="${summary != null and summary.settledUp}">
+                    The group still has <strong th:text="${summary != null ? summary.paymentsNeeded : 2}">2</strong>
+                    <span th:text="${summary != null and summary.paymentsNeeded == 1} ? 'payment' : 'payments'">payments</span> to make.
+                </p>
+            </div>
+
+            <div class="hero-right-settle">
+                <div>
+                    <div class="hero-settle-label">Left to settle</div>
+                    <div class="hero-settle-amount" th:text="'৳' + ${summary != null ? summary.amountToSettle : '250.00'}">৳250.00</div>
                 </div>
-            </nav>
-        </div>
+                <a class="btn-see-debts" th:href="@{/debts(currentUser=${currentUser})}">See debts &rarr;</a>
+            </div>
+        </section>
 
-        <form method="get" th:action="@{/dashboard}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+        <section class="pastel-stats-row">
+            <a class="pastel-stat-card" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
+                <span class="pastel-stat-title">Open reminders</span>
+                <span class="pastel-stat-num" th:text="${summary != null ? summary.openReminders : 0}">0</span>
+                <span class="pastel-stat-link">See reminders &rarr;</span>
+            </a>
 
-    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
-    
-    <section class="hero">
-        <div>
-            <h1><span id="greeting">Hi</span> <span th:text="${currentUser}">Mufliha</span></h1>
-            <p class="lead" th:if="${summary.settledUp}">
-                The group is settled up. Pick a feature below to keep it that way.
-            </p>
-            <p class="lead" th:unless="${summary.settledUp}">
-                The group still has <strong th:text="${summary.paymentsNeeded}">3</strong>
-                <span th:text="${summary.paymentsNeeded == 1} ? 'payment' : 'payments'">payments</span> to make.
-            </p>
-        </div>
-        <div class="stats">
-            <a class="stat" th:href="@{/debts(currentUser=${currentUser})}">
-                <span class="stat-label">Left to settle</span>
-                <span class="stat-value" th:text="'৳' + ${summary.amountToSettle}">৳0.00</span>
-                <span class="stat-go">See debts</span>
-            </a>
-            <a class="stat" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
-                <span class="stat-label">Open reminders</span>
-                <span class="stat-value" th:text="${summary.openReminders}">0</span>
-                <span class="stat-go">See reminders</span>
-            </a>
-            <a class="stat" th:href="@{/reminders(currentUser=${currentUser})}">
-                <span class="stat-label">Overdue debts</span>
-                <span class="stat-value"
+            <a class="pastel-stat-card" th:href="@{/reminders(currentUser=${currentUser})}">
+                <span class="pastel-stat-title">Overdue debts</span>
+                <span class="pastel-stat-num"
                       th:text="${overdueDashboard != null ? overdueDashboard.totalOverdueAmountFormatted : '৳0.00'}">৳0.00</span>
-                <span class="stat-go"
-                      th:text="${overdueDashboard != null ? overdueDashboard.overdueCount + ' overdue · Open' : 'See overdue'}">See overdue</span>
+                <span class="pastel-stat-link"
+                      th:text="${overdueDashboard != null ? overdueDashboard.overdueCount + ' overdue · Open' : 'See overdue &rarr;'}">See overdue &rarr;</span>
             </a>
-            <a class="stat" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
-                <span class="stat-label">Next scheduled run</span>
-                <span class="stat-value" th:if="${summary.nextScheduledRun != null}"
+
+            <a class="pastel-stat-card" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
+                <span class="pastel-stat-title">Next scheduled run</span>
+                <span class="pastel-stat-num" th:if="${summary != null and summary.nextScheduledRun != null}"
                       th:text="${#temporals.format(summary.nextScheduledRun, 'dd MMM')}">30 Nov</span>
-                <span class="stat-value" th:if="${summary.nextScheduledRun == null}">None</span>
-                <span class="stat-go">See schedules</span>
+                <span class="pastel-stat-num" th:if="${summary == null or summary.nextScheduledRun == null}">None</span>
+                <span class="pastel-stat-link">See schedules &rarr;</span>
             </a>
-        </div>
-    </section>
+        </section>
 
-    <section class="finder" aria-label="Find a feature">
-        <div class="search">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                 stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" id="search" placeholder="Find a feature" autocomplete="off"
-                   aria-label="Find a feature">
-        </div>
-        <div class="chips" id="chips" role="group" aria-label="Filter by group">
-            <button type="button" class="chip is-on" data-section="all">All</button>
-            <button type="button" class="chip" th:each="section : ${sections}"
-                    th:attr="data-section=${section.title}" th:text="${section.title}">Settle up</button>
-        </div>
-    </section>
+        <section class="pastel-search-wrap" aria-label="Find a feature">
+            <input id="featureSearch" class="pastel-search-input" type="search"
+                   placeholder="Find a feature (press /) — or click a category in the sidebar"/>
+        </section>
 
-    <section class="group" th:each="section : ${sections}" th:attr="data-group=${section.title}">
-        <header class="group-head">
-            <h2 th:text="${section.title}">Settle up</h2>
-            <p th:text="${section.subtitle}">Work out who owes whom.</p>
-        </header>
-        <div class="feature-grid">
-            <a class="feature card" th:each="f : ${section.features}"
-               th:href="${f.path + '?currentUser=' + currentUser}"
-               th:attr="data-search=${#strings.toLowerCase(f.name + ' ' + f.description)}">
-                <span class="feature-badge" th:text="${#strings.substring(f.name, 0, 1)}" aria-hidden="true">D</span>
-                <strong class="feature-name" th:text="${f.name}">Debt simplification</strong>
-                <span class="feature-desc" th:text="${f.description}">Fewer payments.</span>
-                <span class="feature-go">Open</span>
-            </a>
-        </div>
-    </section>
+        <section id="group-controls" class="group-drawer-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+                <div>
+                    <div style="font-weight:800; font-size:1.05rem;">Workspace &amp; Group Sharing</div>
+                    <div style="font-size:0.9rem; color:var(--text-secondary); margin-top:2px;">
+                        Current view: <strong th:text="${activeWorkspaceLabel}">Personal Account</strong>
+                        <span th:unless="${isGroupWorkspace}"> — Private to <span th:text="${currentUser}">you</span>.</span>
+                        <span th:if="${isGroupWorkspace}"> — Shared with group members.</span>
+                    </div>
+                </div>
 
-    <p class="empty" id="empty" hidden>No feature matches that. Try a shorter word, or choose All.</p>
+                <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+                    <form th:action="@{/groups/create}" method="post" style="display:flex; gap:8px; align-items:center; margin:0;">
+                        <input type="text" name="groupName" placeholder="New group name (e.g. Flatmates)"
+                               style="padding:8px 14px; border-radius:999px; border:1.5px solid #CFE3DA;" required/>
+                        <button type="submit" class="btn-pastel-group">Create Group</button>
+                    </form>
+
+                    <form th:if="${activeGroup != null}" th:action="@{/groups/add-member}" method="post"
+                          style="display:flex; gap:8px; align-items:center; margin:0;">
+                        <input type="hidden" name="groupId" th:value="${activeGroup.id}"/>
+                        <input type="text" name="memberGmailOrUsername" placeholder="Member Gmail (e.g. mufliha@gmail.com)"
+                               style="padding:8px 14px; border-radius:999px; border:1.5px solid #CFE3DA;" required/>
+                        <button type="submit" class="btn-pastel-group">Add Member</button>
+                    </form>
+                </div>
+            </div>
+            <div th:if="${activeGroup != null and !#lists.isEmpty(activeGroupMembers)}"
+                 style="margin-top:10px; font-size:0.86rem; color:var(--text-secondary);">
+                Members in <strong th:text="${activeGroup.name}">Group</strong>:
+                <span th:each="m, st : ${activeGroupMembers}"
+                      th:text="${m.memberDisplayName} + ' (' + ${m.memberGmail} + ')' + (!st.last ? ', ' : '')"></span>
+            </div>
+        </section>
+
+        <!-- Category Panels (shown inside dashboard when clicked in sidebar) -->
+        <div id="cat-settle-up" class="dashboard-section-block category-panel" data-category="settle-up" style="display:none;">
+            <section class="section-heading-row">
+                <h2>Settle up</h2>
+                <p>Split bills, simplify debts, schedule settlements, verify payments, installments, and reminders.</p>
+            </section>
+            <section class="pastel-feature-grid">
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/debts(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">1. Debt simplification</span>
+                    <span class="pastel-tile-desc">Fewer payments, with a graph of who pays whom.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/bills(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">2. Itemized bills</span>
+                    <span class="pastel-tile-desc">Split a receipt item by item, with tax and tips shared fairly.</span>
+                </a>
+                <a class="pastel-tile tone-2 feature-item" th:href="@{/settlement-scheduler(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">4. Recurring &amp; settlement scheduler</span>
+                    <span class="pastel-tile-desc">Auto-generate recurring expenses and settle on a schedule.</span>
+                </a>
+                <a class="pastel-tile tone-3 feature-item" th:href="@{/verifications(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">12. Payment verification</span>
+                    <span class="pastel-tile-desc">Upload proof, confirm or reject transfers, and reconcile receipts.</span>
+                </a>
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/installments(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">13. Installments</span>
+                    <span class="pastel-tile-desc">Break larger debts into approved installment schedules.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/reminders(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">14. Debt reminders</span>
+                    <span class="pastel-tile-desc">Track due dates, send reminders, and manage overdue debts.</span>
+                </a>
+            </section>
+        </div>
+
+        <div id="cat-plan-save" class="dashboard-section-block category-panel" data-category="plan-save" style="display:none;">
+            <section class="section-heading-row">
+                <h2>Plan and save</h2>
+                <p>Round-ups, shared assets, budgets, savings goals, green-to-BDT conversion, and overdraft credit.</p>
+            </section>
+            <section class="pastel-feature-grid">
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/roundup(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">3. Round-up savings</span>
+                    <span class="pastel-tile-desc">Round up settlements with custom boosters into savings.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/assets(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">5. Shared assets</span>
+                    <span class="pastel-tile-desc">Track co-ownership shares, usage costs, and buy-in/buyout.</span>
+                </a>
+                <a class="pastel-tile tone-2 feature-item" th:href="@{/budgets(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">11. Group budgets</span>
+                    <span class="pastel-tile-desc">Set monthly category budgets and highlight exceeded limits.</span>
+                </a>
+                <a class="pastel-tile tone-3 feature-item" th:href="@{/savings(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">15. Savings goals</span>
+                    <span class="pastel-tile-desc">Pool contributions toward shared targets and milestones.</span>
+                </a>
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/conversion(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">19. Currency conversion</span>
+                    <span class="pastel-tile-desc">Convert green credits to BDT with locked quotes and caps.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/overdraft(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">20. Overdraft credit line</span>
+                    <span class="pastel-tile-desc">Tier-based cash overdraft limit, fees, and priority repayment.</span>
+                </a>
+            </section>
+        </div>
+
+        <div id="cat-decide-together" class="dashboard-section-block category-panel" data-category="decide-together" style="display:none;">
+            <section class="section-heading-row">
+                <h2>Decide together</h2>
+                <p>Vote on big expenses, onboard temporary members, and negotiate splits.</p>
+            </section>
+            <section class="pastel-feature-grid">
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/voting(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">6. Expense voting</span>
+                    <span class="pastel-tile-desc">Majority or unanimous voting with spending approval limits.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/temp-members(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">9. Temporary members</span>
+                    <span class="pastel-tile-desc">Add short-term guests, settle balances, and archive cleanly.</span>
+                </a>
+                <a class="pastel-tile tone-2 feature-item" th:href="@{/negotiations(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">10. Negotiations</span>
+                    <span class="pastel-tile-desc">Discuss disputed expenses, attach proof, and propose splits.</span>
+                </a>
+            </section>
+        </div>
+
+        <div id="cat-own-learn" class="dashboard-section-block category-panel" data-category="own-learn" style="display:none;">
+            <section class="section-heading-row">
+                <h2>Own and learn</h2>
+                <p>Emergency funds, financial health, eco quiz credits, trust tiers, and anomaly review.</p>
+            </section>
+            <section class="pastel-feature-grid">
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/emergency(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">7. Emergency fund</span>
+                    <span class="pastel-tile-desc">Create urgent expense requests with flexible member contributions.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/health-score(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">8. Financial health</span>
+                    <span class="pastel-tile-desc">Evaluate spending habits, repayment consistency, and tips.</span>
+                </a>
+                <a class="pastel-tile tone-2 feature-item" th:href="@{/eco-quiz(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">16. Eco quiz &amp; credits</span>
+                    <span class="pastel-tile-desc">Timed eco questions, speed scoring, and green credit rewards.</span>
+                </a>
+                <a class="pastel-tile tone-3 feature-item" th:href="@{/trust(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">17. Trust score &amp; tiers</span>
+                    <span class="pastel-tile-desc">Event-driven trust score, tiers, limits, and full history.</span>
+                </a>
+                <a class="pastel-tile tone-0 feature-item" th:href="@{/anomalies(currentUser=${currentUser})}">
+                    <span class="pastel-tile-title">18. Anomaly review</span>
+                    <span class="pastel-tile-desc">Inspect rule-based flags, reasons, and admin decisions.</span>
+                </a>
+            </section>
+        </div>
+    </main>
 </div>
 
 <script>
     (function () {
-        // Greeting follows the time of day.
-        var hour = new Date().getHours();
-        document.getElementById('greeting').textContent =
-            hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
-
-        // Menu dropdown: opens on click, closes on outside click or Escape.
-        var menu = document.getElementById('menu');
-        var button = document.getElementById('menuButton');
-        var panel = document.getElementById('menuPanel');
-        function setMenu(open) {
-            panel.hidden = !open;
-            button.setAttribute('aria-expanded', open ? 'true' : 'false');
-            menu.classList.toggle('is-open', open);
+        const hour = new Date().getHours();
+        const greetEl = document.getElementById("greeting");
+        if (greetEl) {
+            greetEl.textContent = hour < 12 ? "Good morning" : (hour < 18 ? "Good afternoon" : "Good evening");
         }
-        button.addEventListener('click', function () { setMenu(panel.hidden); });
-        document.addEventListener('click', function (e) { if (!menu.contains(e.target)) setMenu(false); });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !panel.hidden) { setMenu(false); button.focus(); }
+
+        const panels = Array.from(document.querySelectorAll(".category-panel"));
+        const catLinks = Array.from(document.querySelectorAll(".sidebar-cat-link"));
+        const searchInput = document.getElementById("featureSearch");
+
+        function activateCategory(cat) {
+            panels.forEach(p => {
+                p.style.display = (p.dataset.category === cat) ? "" : "none";
+            });
+            catLinks.forEach(link => {
+                link.classList.toggle("active", link.dataset.cat === cat);
+            });
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const initialCat = params.get("cat");
+        if (initialCat) {
+            activateCategory(initialCat);
+        }
+
+        catLinks.forEach(link => {
+            link.addEventListener("click", function (e) {
+                if (window.location.pathname.endsWith("/dashboard")) {
+                    e.preventDefault();
+                    const cat = link.dataset.cat;
+                    activateCategory(cat);
+                    const url = new URL(window.location);
+                    url.searchParams.set("cat", cat);
+                    window.history.replaceState({}, "", url);
+                }
+            });
         });
 
-        // Search box and group chips filter the cards on the page.
-        var search = document.getElementById('search');
-        var chips = document.querySelectorAll('.chip');
-        var groups = document.querySelectorAll('.group');
-        var empty = document.getElementById('empty');
-        var section = 'all';
-
-        function apply() {
-            var q = search.value.trim().toLowerCase();
-            var shown = 0;
-            groups.forEach(function (g) {
-                var inSection = section === 'all' || g.getAttribute('data-group') === section;
-                var any = 0;
-                g.querySelectorAll('.feature').forEach(function (card) {
-                    var match = inSection && (q === '' || card.getAttribute('data-search').indexOf(q) !== -1);
-                    card.hidden = !match;
-                    if (match) any++;
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                const q = searchInput.value.trim().toLowerCase();
+                if (!q) {
+                    const currentCat = new URLSearchParams(window.location.search).get("cat");
+                    panels.forEach(p => {
+                        p.style.display = (currentCat && p.dataset.category === currentCat) ? "" : "none";
+                        p.querySelectorAll(".feature-item").forEach(el => el.style.display = "");
+                    });
+                    return;
+                }
+                panels.forEach(panel => {
+                    const items = Array.from(panel.querySelectorAll(".feature-item"));
+                    let anyMatch = false;
+                    items.forEach(el => {
+                        const match = el.textContent.toLowerCase().includes(q);
+                        el.style.display = match ? "" : "none";
+                        if (match) anyMatch = true;
+                    });
+                    panel.style.display = anyMatch ? "" : "none";
                 });
-                g.hidden = any === 0;
-                shown += any;
             });
-            empty.hidden = shown !== 0;
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "/" && document.activeElement !== searchInput) {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+            });
         }
-        search.addEventListener('input', apply);
-        chips.forEach(function (chip) {
-            chip.addEventListener('click', function () {
-                section = chip.getAttribute('data-section');
-                chips.forEach(function (c) { c.classList.toggle('is-on', c === chip); });
-                apply();
-            });
-        });
-        // Press / anywhere to jump to the search box.
-        document.addEventListener('keydown', function (e) {
-            if (e.key === '/' && document.activeElement.tagName !== 'INPUT'
-                    && document.activeElement.tagName !== 'SELECT') {
-                e.preventDefault();
-                search.focus();
-            }
-        });
     })();
 </script>
 </body>
