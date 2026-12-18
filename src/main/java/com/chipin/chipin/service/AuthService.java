@@ -50,8 +50,9 @@ public class AuthService {
         if (cleanGmail.isBlank() || !cleanGmail.contains("@")) {
             throw new IllegalArgumentException("Please enter a valid Gmail address.");
         }
-        if (password == null || password.length() < 4) {
-            throw new IllegalArgumentException("Password must be at least 4 characters.");
+        String passwordProblem = PasswordPolicy.message(password);
+        if (passwordProblem != null) {
+            throw new IllegalArgumentException(passwordProblem);
         }
         if (userRepository.existsByGmailIgnoreCase(cleanGmail)) {
             throw new IllegalArgumentException("An account with '" + cleanGmail + "' already exists.");

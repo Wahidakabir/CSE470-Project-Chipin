@@ -30,6 +30,11 @@
             margin-top: 16px;
             font-size: 0.95rem;
         }
+        .pw-rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+        .pw-rules li { color: var(--ink-3, #6b6b80); padding-left: 22px; position: relative; }
+        .pw-rules li::before { content: "\2022"; position: absolute; left: 6px; }
+        .pw-rules li.ok { color: #1f7a4d; }
+        .pw-rules li.ok::before { content: "\2713"; left: 4px; font-weight: 700; }
     </style>
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
@@ -54,7 +59,15 @@
             </div>
             <div class="form-group">
                 <label for="password">Password</label>
-                <input id="password" type="password" name="password" minlength="4" placeholder="Create a password (min 4 chars)" required/>
+                <input id="password" type="password" name="password" minlength="8" maxlength="64"
+                       placeholder="Create a strong password" autocomplete="new-password" required/>
+                <ul class="pw-rules" id="pwRules" aria-live="polite">
+                    <li data-rule="length">At least 8 characters</li>
+                    <li data-rule="lower">One lowercase letter</li>
+                    <li data-rule="upper">One uppercase letter</li>
+                    <li data-rule="number">One number</li>
+                    <li data-rule="symbol">One symbol, like ! @ # $ %</li>
+                </ul>
             </div>
             <div class="form-group">
                 <label for="displayName">Your Name (optional)</label>
@@ -73,5 +86,29 @@
         </div>
     </section>
 </div>
+<script>
+    // Ticks off each password rule as it is met. The server checks the same rules again.
+    (function () {
+        var input = document.getElementById('password');
+        var rules = {
+            length: function (v) { return v.length >= 8; },
+            lower: function (v) { return /[a-z]/.test(v); },
+            upper: function (v) { return /[A-Z]/.test(v); },
+            number: function (v) { return /[0-9]/.test(v); },
+            symbol: function (v) { return /[^A-Za-z0-9\s]/.test(v); }
+        };
+        function update() {
+            var v = input.value, all = true;
+            document.querySelectorAll('#pwRules li').forEach(function (li) {
+                var ok = rules[li.getAttribute('data-rule')](v);
+                li.classList.toggle('ok', ok);
+                if (!ok) { all = false; }
+            });
+            input.setCustomValidity(all && !/\s/.test(v) ? '' : 'Please meet all the password rules.');
+        }
+        input.addEventListener('input', update);
+        update();
+    })();
+</script>
 </body>
 </html>
