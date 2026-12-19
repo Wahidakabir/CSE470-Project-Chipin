@@ -1,24 +1,28 @@
 package com.chipin.chipin.controller;
 
-import com.chipin.chipin.model.TreeWeekStatus;
+import com.chipin.chipin.model.PlantingBatch;
 import com.chipin.chipin.model.WeeklyReward;
+import com.chipin.chipin.repository.WeeklyRewardRepository;
 import com.chipin.chipin.service.GreenCreditService;
 import com.chipin.chipin.service.TreeLeaderboard;
 import com.chipin.chipin.service.TreePlantingService;
 import com.chipin.chipin.service.TreePlantingSettings;
 import com.chipin.chipin.service.TreeWeek;
-import com.chipin.chipin.repository.WeeklyRewardRepository;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+// Feature 19: Forest. The member is always the logged-in user.
 @Controller
 @RequestMapping("/forest")
 public class ForestController {
@@ -32,19 +36,22 @@ public class ForestController {
     private final GreenCreditService creditService;
     private final TreeLeaderboard leaderboard;
     private final WeeklyRewardRepository rewardRepository;
+    private final CurrentUserAdvice userAdvice;
 
     public ForestController(TreePlantingService plantingService, TreePlantingSettings settings,
                             GreenCreditService creditService, TreeLeaderboard leaderboard,
-                            WeeklyRewardRepository rewardRepository) {
+                            WeeklyRewardRepository rewardRepository, CurrentUserAdvice userAdvice) {
         this.plantingService = plantingService;
         this.settings = settings;
         this.creditService = creditService;
         this.leaderboard = leaderboard;
         this.rewardRepository = rewardRepository;
+        this.userAdvice = userAdvice;
     }
 
     @GetMapping
-    public String page(@RequestParam(defaultValue = "Mufliha") String currentUser, Model model) {
+    public String page(HttpSession session, Model model) {
+        String currentUser = userAdvice.resolveCurrentUser(session);
         LocalDate week = TreeWeek.currentWeekStart();
         int perTree = settings.currentInt(TreePlantingSettings.CREDITS_PER_TREE);
         int cap = settings.currentInt(TreePlantingSettings.MAX_TREES_PER_MEMBER_PER_WEEK);
@@ -57,7 +64,6 @@ public class ForestController {
         }
 
         model.addAttribute("currentUser", currentUser);
-        model.addAttribute("members", DEMO_MEMBERS);
         model.addAttribute("balance", creditService.balanceOf(currentUser));
         model.addAttribute("perTree", perTree);
         model.addAttribute("weeklyCap", cap);
@@ -71,18 +77,16 @@ public class ForestController {
     }
 
     @PostMapping("/plant")
-    public String plant(@RequestParam String currentUser,
-                        @RequestParam int count,
-                        RedirectAttributes redirectAttributes) {
+    public String plant(@RequestParam int count, HttpSession session, RedirectAttributes redirectAttributes) {
         try {
-            var batch = plantingService.plant(GROUP_ID, currentUser, count);
+            PlantingBatch batch = plantingService.plant(GROUP_ID, userAdvice.resolveCurrentUser(session), count);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Planted " + batch.getTrees() + (batch.getTrees() == 1 ? " tree" : " trees")
                             + " for " + batch.getCreditsSpent() + " credits. Trees are permanent.");
         } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/forest?currentUser=" + currentUser;
+        return "redirect:/forest";
     }
 
     // What one past week shows on the page.

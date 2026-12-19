@@ -1,5 +1,7 @@
 package com.chipin.chipin.service;
 
+import com.chipin.chipin.repository.AppUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.chipin.chipin.dto.TrustView;
 import com.chipin.chipin.model.TrustEvent;
 import com.chipin.chipin.model.TrustEventType;
@@ -35,6 +37,9 @@ public class TrustService {
     private final TrustEventRepository eventRepository;
     private final TrustPolicy policy;
     private final Set<String> knownMembers;
+    // Optional, so tests that build the service by hand still work. Spring fills it in.
+    @Autowired(required = false)
+    private AppUserRepository appUsers;
 
     public TrustService(TrustScoreRepository scoreRepository,
                         TrustEventRepository eventRepository,
@@ -251,9 +256,12 @@ public class TrustService {
         }
     }
 
-    private void requireKnown(String userId) {
-        if (userId == null || !knownMembers.contains(userId)) {
+        private void requireKnown(String userId) {
+        boolean known = userId != null && (knownMembers.contains(userId)
+                || (appUsers != null && appUsers.existsByDisplayNameIgnoreCase(userId)));
+        if (!known) {
             throw new IllegalArgumentException("Unknown member: " + userId);
         }
+    
     }
 }

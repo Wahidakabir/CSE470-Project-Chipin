@@ -1,5 +1,7 @@
 package com.chipin.chipin.service;
 
+import com.chipin.chipin.repository.AppUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.chipin.chipin.model.AccountStatus;
 import com.chipin.chipin.model.AnomalyFlag;
 import com.chipin.chipin.model.AnomalyStatus;
@@ -9,6 +11,7 @@ import com.chipin.chipin.model.UserStatusHistory;
 import com.chipin.chipin.repository.AnomalyFlagRepository;
 import com.chipin.chipin.repository.BanRequestRepository;
 import com.chipin.chipin.repository.UserStatusHistoryRepository;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,9 @@ public class AccountStatusService {
     private final AnomalyFlagRepository flags;
     private final VerificationAuthorizationService auth;
     private final Set<String> members;
+    // Optional, so tests that build the service by hand still work. Spring fills it in.
+    @Autowired(required = false)
+    private AppUserRepository appUsers;
 
     public AccountStatusService(UserStatusHistoryRepository history, BanRequestRepository bans,
                                 AnomalyFlagRepository flags, VerificationAuthorizationService auth,
@@ -206,10 +212,13 @@ public class AccountStatusService {
 
     private String requireMember(String userId) {
         String clean = requireText(userId, "Choose a member.");
-        if (!members.contains(clean)) {
+        boolean known = members.contains(clean)
+                || (appUsers != null && appUsers.existsByDisplayNameIgnoreCase(clean));
+        if (!known) {
             throw new IllegalArgumentException("Unknown member: " + clean);
         }
         return clean;
+    
     }
 
     private String requireText(String value, String message) {

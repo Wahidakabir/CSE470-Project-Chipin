@@ -72,7 +72,9 @@ public class AuthService {
         String cleanDisplay = (displayName == null || displayName.isBlank())
                 ? Character.toUpperCase(prefix.charAt(0)) + prefix.substring(1)
                 : displayName.trim();
-
+        if (userRepository.existsByDisplayNameIgnoreCase(cleanDisplay)) {
+            throw new IllegalArgumentException("The name '" + cleanDisplay + "' is already taken. Choose another name.");
+        }
         AppUser user = new AppUser();
         user.setGmail(cleanGmail);
         user.setUsername(candidateUsername);

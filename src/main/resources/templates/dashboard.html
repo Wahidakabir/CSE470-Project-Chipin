@@ -140,7 +140,7 @@
         <div id="cat-plan-save" class="dashboard-section-block category-panel" data-category="plan-save" style="display:none;">
             <section class="section-heading-row">
                 <h2>Plan and save</h2>
-                <p>Round-ups, shared assets, budgets, savings goals, green-to-BDT conversion, and overdraft credit.</p>
+                <p>Round-ups, shared assets, budgets, savings goals.</p>
             </section>
             <section class="pastel-feature-grid">
                 <a class="pastel-tile tone-0 feature-item" th:href="@{/roundup(currentUser=${currentUser})}">
@@ -158,14 +158,6 @@
                 <a class="pastel-tile tone-3 feature-item" th:href="@{/savings(currentUser=${currentUser})}">
                     <span class="pastel-tile-title">15. Savings goals</span>
                     <span class="pastel-tile-desc">Pool contributions toward shared targets and milestones.</span>
-                </a>
-                <a class="pastel-tile tone-0 feature-item" th:href="@{/conversion(currentUser=${currentUser})}">
-                    <span class="pastel-tile-title">19. Currency conversion</span>
-                    <span class="pastel-tile-desc">Convert green credits to BDT with locked quotes and caps.</span>
-                </a>
-                <a class="pastel-tile tone-1 feature-item" th:href="@{/overdraft(currentUser=${currentUser})}">
-                    <span class="pastel-tile-title">20. Overdraft credit line</span>
-                    <span class="pastel-tile-desc">Tier-based cash overdraft limit, fees, and priority repayment.</span>
                 </a>
             </section>
         </div>
@@ -194,7 +186,7 @@
         <div id="cat-own-learn" class="dashboard-section-block category-panel" data-category="own-learn" style="display:none;">
             <section class="section-heading-row">
                 <h2>Own and learn</h2>
-                <p>Emergency funds, financial health, eco quiz credits, trust tiers, and anomaly review.</p>
+                <p>Emergency funds, financial health, eco quiz credits, trust tiers, anomaly review, and forest.</p>
             </section>
             <section class="pastel-feature-grid">
                 <a class="pastel-tile tone-0 feature-item" th:href="@{/emergency(currentUser=${currentUser})}">
@@ -216,6 +208,10 @@
                 <a class="pastel-tile tone-0 feature-item" th:href="@{/anomalies(currentUser=${currentUser})}">
                     <span class="pastel-tile-title">18. Anomaly review</span>
                     <span class="pastel-tile-desc">Inspect rule-based flags, reasons, and admin decisions.</span>
+                </a>
+                <a class="pastel-tile tone-1 feature-item" th:href="@{/forest}">
+                    <span class="pastel-tile-title">19. Forest</span>
+                    <span class="pastel-tile-desc">Plant trees with green credits and win the weekly leaderboard.</span>
                 </a>
             </section>
         </div>

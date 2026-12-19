@@ -6,23 +6,14 @@
     <title>Chipin — Forest</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
-<div class="container">
-    <header class="appbar">
-        <a class="brand" th:href="@{/dashboard(currentUser=${currentUser})}">Chipin</a>
-        <nav class="tabs" aria-label="Chipin features">
-            <a th:href="@{/dashboard(currentUser=${currentUser})}" class="tab">Dashboard</a>
-            <a th:href="@{/forest(currentUser=${currentUser})}" class="tab active">Forest</a>
-        </nav>
-        <form method="get" th:action="@{/forest}" class="user-switcher">
-            <label for="currentUser">Acting as</label>
-            <select id="currentUser" name="currentUser" onchange="this.form.submit()">
-                <option th:each="m : ${members}" th:value="${m}" th:text="${m}"
-                        th:selected="${m == currentUser}"></option>
-            </select>
-        </form>
-    </header>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('forest', '/forest')}"></aside>
+
+    <main class="main-content">
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
 
     <div class="page-head">
         <h1>Forest</h1>
@@ -33,17 +24,19 @@
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
 
-    <section class="stat-grid">
-        <div class="stat-card"><span class="stat-label">Green credits </span><span class="stat-value" th:text="${balance}">0.00</span></div>
-        <div class="stat-card"><span class="stat-label">Trees this week </span><span class="stat-value" th:text="${treesThisWeek}">0</span></div>
-        <div class="stat-card"><span class="stat-label">Trees in total </span><span class="stat-value" th:text="${treesEver}">0</span></div>
+    <section class="card">
+        <h2>Your forest, <span th:text="${currentUser}">you</span></h2>
+        <p class="meta">
+            Green credits: <strong th:text="${balance}">0.00</strong> ·
+            Trees this week: <strong th:text="${treesThisWeek}">0</strong> ·
+            Trees in total: <strong th:text="${treesEver}">0</strong>
+        </p>
     </section>
 
     <section class="card">
         <h2>Plant trees</h2>
         <p class="meta" th:text="'Each tree costs ' + ${perTree} + ' credits. You can plant ' + ${roomThisWeek} + ' more this week (limit ' + ${weeklyCap} + ').'"></p>
-        <form th:action="@{/forest/plant}" method="post" class="plant-form" id="plantForm">
-            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+        <form th:action="@{/forest/plant}" method="post" id="plantForm">
             <label for="count">Number of trees</label>
             <input id="count" type="number" name="count" min="1" step="1" value="1" required/>
             <p class="hint" id="costLine" th:attr="data-per-tree=${perTree}">Cost: <strong id="costValue"></strong> credits</p>
@@ -79,6 +72,7 @@
             </tbody>
         </table>
     </section>
+    </main>
 </div>
 
 <script>

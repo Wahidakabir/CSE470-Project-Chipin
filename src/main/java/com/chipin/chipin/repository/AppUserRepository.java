@@ -10,4 +10,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByDisplayNameIgnoreCase(String displayName);
     boolean existsByGmailIgnoreCase(String gmail);
     boolean existsByUsernameIgnoreCase(String username);
+    boolean existsByDisplayNameIgnoreCase(String displayName);
+
 }

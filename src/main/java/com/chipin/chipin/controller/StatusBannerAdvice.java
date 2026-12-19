@@ -1,12 +1,11 @@
 package com.chipin.chipin.controller;
 
 import com.chipin.chipin.service.AccountStatusService;
-import org.springframework.ui.Model;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.RequestParam;
 
-// Adds the suspension banner to every page, so no controller has to do it itself.
+// Adds the suspension banner to every page, for the logged-in member only.
 @ControllerAdvice
 public class StatusBannerAdvice {
 
@@ -17,7 +16,8 @@ public class StatusBannerAdvice {
     }
 
     @ModelAttribute("statusBanner")
-    public String statusBanner(@RequestParam(name = "currentUser", defaultValue = "Mufliha") String currentUser) {
-        return accountStatus.bannerFor(currentUser);
+    public String statusBanner(HttpSession session) {
+        Object name = session.getAttribute(CurrentUserAdvice.SESSION_DISPLAY_NAME);
+        return name == null ? null : accountStatus.bannerFor(name.toString());
     }
 }
