@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Compare scenarios</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('planner', '/planner')}"></aside>
+
+    <main class="main-content">
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
+
+    <div class="page-head">
+        <p class="meta"><a th:href="@{/planner}">Back to all scenarios</a></p>
+        <h1>Compare</h1>
+        <p class="subtitle" th:text="${comparison.verdict}">Verdict</p>
+    </div>
+
+    <section class="card">
+        <table class="data-table">
+            <thead>
+            <tr><th></th>
+                <th class="num" th:text="${comparison.first.scenario.name}">A</th>
+                <th class="num" th:text="${comparison.second.scenario.name}">B</th></tr>
+            </thead>
+            <tbody>
+            <tr><td th:text="${comparison.first.amountLabel}">Amount</td>
+                <td class="num" th:text="'৳' + ${comparison.first.scenario.amount}">0</td>
+                <td class="num" th:text="'৳' + ${comparison.second.scenario.amount}">0</td></tr>
+            <tr><td>Yearly rate</td>
+                <td class="num" th:text="${comparison.first.scenario.annualRatePercent} + '%'">0</td>
+                <td class="num" th:text="${comparison.second.scenario.annualRatePercent} + '%'">0</td></tr>
+            <tr><td>Months</td>
+                <td class="num" th:text="${comparison.first.scenario.months}">0</td>
+                <td class="num" th:text="${comparison.second.scenario.months}">0</td></tr>
+            <tr th:if="${comparison.first.loan}"><td>Interest type</td>
+                <td class="num" th:text="${comparison.first.flatLoan} ? 'Flat' : 'Reducing'">0</td>
+                <td class="num" th:text="${comparison.second.flatLoan} ? 'Flat' : 'Reducing'">0</td></tr>
+            <tr th:if="${comparison.first.loan}"><td>Paid off after (months)</td>
+                <td class="num" th:text="${comparison.first.payoffMonths}">0</td>
+                <td class="num" th:text="${comparison.second.payoffMonths}">0</td></tr>
+            <tr><td th:text="${comparison.first.periodicLabel}">Monthly</td>
+                <td class="num" th:text="'৳' + ${comparison.first.periodicAmount}">0</td>
+                <td class="num" th:text="'৳' + ${comparison.second.periodicAmount}">0</td></tr>
+            <tr th:unless="${comparison.first.fixedDeposit}"><td th:text="${comparison.first.totalPaidLabel}">Total</td>
+                <td class="num" th:text="'৳' + ${comparison.first.totalPaid}">0</td>
+                <td class="num" th:text="'৳' + ${comparison.second.totalPaid}">0</td></tr>
+            <tr><td th:text="${comparison.first.totalInterestLabel}">Interest</td>
+                <td class="num" th:text="'৳' + ${comparison.first.totalInterest}">0</td>
+                <td class="num" th:text="'৳' + ${comparison.second.totalInterest}">0</td></tr>
+            <tr th:unless="${comparison.first.loan}"><td th:text="${comparison.first.endLabel}">End</td>
+                <td class="num" th:text="'৳' + ${comparison.first.endAmount}">0</td>
+                <td class="num" th:text="'৳' + ${comparison.second.endAmount}">0</td></tr>
+            </tbody>
+        </table>
+    </section>
+    </main>
+</div>
+</body>
+</html>

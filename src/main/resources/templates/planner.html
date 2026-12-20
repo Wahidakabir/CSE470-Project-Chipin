@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Loan and savings planner</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('planner', '/planner')}"></aside>
+
+    <main class="main-content">
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
+
+    <div class="page-head">
+        <h1>Loan and savings planner</h1>
+        <p class="subtitle">Work out a loan, a savings plan, a savings goal or a fixed deposit and see the full month-by-month result. These are only calculations. No money is paid, held or moved.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="card">
+        <h2>New scenario</h2>
+        <form th:action="@{/planner/create}" method="post" class="form-grid" id="plannerForm">
+            <div class="form-group">
+                <label for="type">Type</label>
+                <select id="type" name="type">
+                    <option value="LOAN">Loan (I borrow money)</option>
+                    <option value="SAVINGS">Savings (I deposit every month)</option>
+                    <option value="GOAL">Savings goal (how much do I need to save each month?)</option>
+                    <option value="FIXED_DEPOSIT">Fixed deposit (one lump sum)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="name">Name</label>
+                <input id="name" type="text" name="name" maxlength="80" placeholder="e.g. Laptop loan, 24 months" required/>
+            </div>
+            <div class="form-group">
+                <label for="amount" id="amountLabel">Loan amount (৳)</label>
+                <input id="amount" type="number" name="amount" step="0.01" min="0.01" required/>
+            </div>
+            <div class="form-group">
+                <label for="rate">Yearly rate (%)</label>
+                <input id="rate" type="number" name="annualRatePercent" step="0.01" min="0" max="100" value="0" required/>
+            </div>
+            <div class="form-group">
+                <label for="months">Term (months, 1 to 360)</label>
+                <input id="months" type="number" name="months" step="1" min="1" max="360" required/>
+            </div>
+            <div class="form-group" data-types="LOAN">
+                <label for="rateMode">How the lender charges interest</label>
+                <select id="rateMode" name="rateMode">
+                    <option value="REDUCING">Reducing balance (normal)</option>
+                    <option value="FLAT">Flat rate (on the full amount)</option>
+                </select>
+            </div>
+            <div class="form-group" data-types="LOAN">
+                <label for="extraPayment">Extra payment each month (৳, optional)</label>
+                <input id="extraPayment" type="number" name="extraPayment" step="0.01" min="0" value="0"/>
+            </div>
+            <div class="form-group" data-types="FIXED_DEPOSIT">
+                <label for="compounding">Interest is added</label>
+                <select id="compounding" name="compounding">
+                    <option value="MONTHLY">Every month</option>
+                    <option value="QUARTERLY">Every 3 months</option>
+                    <option value="YEARLY">Every year</option>
+                </select>
+            </div>
+            <div class="form-group form-action">
+                <button type="submit" class="btn btn-primary">Calculate and save</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>My scenarios</h2>
+        <p th:if="${#lists.isEmpty(results)}" class="hint">No scenarios yet. Create one above.</p>
+        <div class="table-scroll" th:if="${!#lists.isEmpty(results)}">
+            <table class="data-table">
+                <thead>
+                <tr><th>Name</th><th>Type</th><th class="num">Amount</th><th class="num">Rate</th>
+                    <th class="num">Months</th><th class="num">Key figure</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${results}">
+                    <td><a th:href="@{/planner/{id}(id=${r.scenario.id})}" th:text="${r.scenario.name}">Name</a></td>
+                    <td th:text="${r.typeLabel}">Loan</td>
+                    <td class="num" th:text="'৳' + ${r.scenario.amount}">0</td>
+                    <td class="num" th:text="${r.scenario.annualRatePercent} + '%'">0%</td>
+                    <td class="num" th:text="${r.scenario.months}">0</td>
+                    <td class="num" th:text="${r.loan or r.goal} ? ('৳' + ${r.periodicAmount} + ' a month') : ('৳' + ${r.endAmount} + ' at the end')">0</td>
+                    <td th:text="${r.scenario.status}">ACTIVE</td>
+                    <td class="num">
+                        <form th:action="@{/planner/{id}/copy(id=${r.scenario.id})}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-small btn-secondary">Copy</button>
+                        </form>
+                        <form th:if="${r.scenario.status.name() == 'ACTIVE'}"
+                              th:action="@{/planner/{id}/archive(id=${r.scenario.id})}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-small btn-secondary">Archive</button>
+                        </form>
+                        <form th:if="${r.scenario.status.name() == 'ARCHIVED'}"
+                              th:action="@{/planner/{id}/restore(id=${r.scenario.id})}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-small btn-secondary">Restore</button>
+                        </form>
+                        <form th:action="@{/planner/{id}/delete(id=${r.scenario.id})}" method="post" style="display:inline;"
+                              onsubmit="return confirm('Delete this scenario?');">
+                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" th:if="${#lists.size(results) >= 2}">
+        <h2>Compare two scenarios</h2>
+        <p class="meta">Both must be the same type, for example two loans or two fixed deposits.</p>
+        <form th:action="@{/planner/compare}" method="get" class="form-grid">
+            <div class="form-group">
+                <label for="a">First</label>
+                <select id="a" name="a">
+                    <option th:each="r : ${results}" th:value="${r.scenario.id}"
+                            th:text="${r.scenario.name} + ' (' + ${r.typeLabel} + ')'"></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="b">Second</label>
+                <select id="b" name="b">
+                    <option th:each="r : ${results}" th:value="${r.scenario.id}"
+                            th:text="${r.scenario.name} + ' (' + ${r.typeLabel} + ')'"></option>
+                </select>
+            </div>
+            <div class="form-group form-action">
+                <button type="submit" class="btn btn-primary">Compare</button>
+            </div>
+        </form>
+    </section>
+    </main>
+</div>
+
+<script>
+    // Shows only the fields that belong to the chosen type, and words the amount label to match.
+    (function () {
+        var type = document.getElementById('type');
+        var label = document.getElementById('amountLabel');
+        var labels = {
+            LOAN: 'Loan amount (৳)',
+            SAVINGS: 'Monthly deposit (৳)',
+            GOAL: 'Target amount to reach (৳)',
+            FIXED_DEPOSIT: 'Lump sum to deposit (৳)'
+        };
+        function update() {
+            label.textContent = labels[type.value];
+            document.querySelectorAll('#plannerForm [data-types]').forEach(function (box) {
+                box.style.display = box.getAttribute('data-types').split(',').indexOf(type.value) >= 0 ? '' : 'none';
+            });
+        }
+        type.addEventListener('change', update);
+        update();
+    })();
+</script>
+</body>
+</html>
