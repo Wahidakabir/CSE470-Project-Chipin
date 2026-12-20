@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Scenario</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside th:replace="~{fragments/appbar :: appbar('planner', '/planner')}"></aside>
+
+    <main class="main-content">
+    <div th:if="${statusBanner != null}" class="alert alert-error" th:text="${statusBanner}"></div>
+
+    <div class="page-head">
+        <p class="meta"><a th:href="@{/planner}">Back to all scenarios</a></p>
+        <h1 th:text="${result.scenario.name}">Scenario</h1>
+        <p class="subtitle" th:text="${result.summary}">Summary</p>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+            <a class="btn btn-small btn-secondary" th:href="@{/planner/{id}/csv(id=${result.scenario.id})}">Download CSV</a>
+            <form th:action="@{/planner/{id}/copy(id=${result.scenario.id})}" method="post">
+                <button type="submit" class="btn btn-small btn-secondary">Copy this scenario</button>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+    <section class="card">
+        <h2>Result</h2>
+        <table class="data-table">
+            <tbody>
+            <tr><td th:text="${result.periodicLabel}">Monthly</td>
+                <td class="num"><strong th:text="'৳' + ${result.periodicAmount}">0</strong></td></tr>
+            <tr th:if="${result.loan and result.scenario.extraPayment.signum() > 0}">
+                <td>Extra payment each month</td>
+                <td class="num" th:text="'৳' + ${result.scenario.extraPayment}">0</td></tr>
+            <tr th:unless="${result.fixedDeposit}"><td th:text="${result.totalPaidLabel}">Total</td>
+                <td class="num" th:text="'৳' + ${result.totalPaid}">0</td></tr>
+            <tr><td th:text="${result.totalInterestLabel}">Interest</td>
+                <td class="num" th:text="'৳' + ${result.totalInterest}">0</td></tr>
+            <tr th:unless="${result.loan}"><td th:text="${result.endLabel}">End</td>
+                <td class="num"><strong th:text="'৳' + ${result.endAmount}">0</strong></td></tr>
+            <tr th:if="${result.loan}"><td>Paid off after</td>
+                <td class="num" th:text="${result.payoffMonths} + ' months'">0</td></tr>
+            <tr th:if="${result.monthsSaved != null}"><td>Months saved by paying extra</td>
+                <td class="num"><strong th:text="${result.monthsSaved}">0</strong></td></tr>
+            <tr th:if="${result.monthsSaved != null}"><td>Interest saved by paying extra</td>
+                <td class="num"><strong th:text="'৳' + ${result.interestSaved}">0</strong></td></tr>
+            <tr th:if="${result.effectiveRatePercent != null}"><td>Real yearly rate on a reducing balance</td>
+                <td class="num"><strong th:text="${result.effectiveRatePercent} + '%'">0</strong></td></tr>
+            </tbody>
+        </table>
+        <p class="meta" th:if="${result.flatLoan}">A flat rate charges interest on the full amount for the whole term, so the real yearly rate is higher than the quoted one.</p>
+        <p class="meta">Estimates from a fixed formula. Fees and changing rates are not included.</p>
+    </section>
+
+    <section class="card" th:if="${result.scenario.status.name() == 'ACTIVE'}">
+        <h2>Edit</h2>
+        <form th:action="@{/planner/{id}/update(id=${result.scenario.id})}" method="post" class="form-grid">
+            <div class="form-group"><label>Name</label>
+                <input type="text" name="name" maxlength="80" th:value="${result.scenario.name}" required/></div>
+            <div class="form-group"><label th:text="${result.amountLabel}">Amount (৳)</label>
+                <input type="number" name="amount" step="0.01" min="0.01" th:value="${result.scenario.amount}" required/></div>
+            <div class="form-group"><label>Yearly rate (%)</label>
+                <input type="number" name="annualRatePercent" step="0.01" min="0" max="100" th:value="${result.scenario.annualRatePercent}" required/></div>
+            <div class="form-group"><label>Months</label>
+                <input type="number" name="months" step="1" min="1" max="360" th:value="${result.scenario.months}" required/></div>
+            <div class="form-group" th:if="${result.loan}"><label>Interest is charged</label>
+                <select name="rateMode">
+                    <option value="REDUCING" th:selected="${result.scenario.rateMode.name() == 'REDUCING'}">Reducing balance (normal)</option>
+                    <option value="FLAT" th:selected="${result.scenario.rateMode.name() == 'FLAT'}">Flat rate</option>
+                </select></div>
+            <div class="form-group" th:if="${result.loan}"><label>Extra payment each month (৳)</label>
+                <input type="number" name="extraPayment" step="0.01" min="0" th:value="${result.scenario.extraPayment}"/></div>
+            <div class="form-group" th:if="${result.fixedDeposit}"><label>Interest is added</label>
+                <select name="compounding">
+                    <option value="MONTHLY" th:selected="${result.scenario.compounding.name() == 'MONTHLY'}">Every month</option>
+                    <option value="QUARTERLY" th:selected="${result.scenario.compounding.name() == 'QUARTERLY'}">Every 3 months</option>
+                    <option value="YEARLY" th:selected="${result.scenario.compounding.name() == 'YEARLY'}">Every year</option>
+                </select></div>
+            <div class="form-group form-action"><button type="submit" class="btn btn-primary">Save changes</button></div>
+        </form>
+    </section>
+    <p class="hint" th:if="${result.scenario.status.name() == 'ARCHIVED'}">This scenario is archived. Restore it from the list to edit it.</p>
+
+    <section class="card">
+        <h2 th:text="${result.fixedDeposit} ? 'Interest by period' : 'Month by month'">Month by month</h2>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th class="num">Month</th>
+                    <th class="num" th:unless="${result.fixedDeposit}" th:text="${result.loan} ? 'Payment' : 'Deposit'">Payment</th>
+                    <th class="num">Interest</th>
+                    <th class="num" th:if="${result.loan}">Principal</th>
+                    <th class="num" th:text="${result.loan} ? 'Balance left' : 'Balance'">Balance</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${result.rows}">
+                    <td class="num" th:text="${row.month}">1</td>
+                    <td class="num" th:unless="${result.fixedDeposit}" th:text="'৳' + ${row.amount}">0</td>
+                    <td class="num" th:text="'৳' + ${row.interest}">0</td>
+                    <td class="num" th:if="${result.loan}" th:text="'৳' + ${row.principalPart}">0</td>
+                    <td class="num" th:text="'৳' + ${row.balance}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    </main>
+</div>
+</body>
+</html>

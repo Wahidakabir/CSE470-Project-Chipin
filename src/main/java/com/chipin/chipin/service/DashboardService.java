@@ -38,7 +38,8 @@ public class DashboardService {
                         new FeatureLink("Recurring expenses", "Rent, bills and other costs that repeat.", "/recurring"),
                         new FeatureLink("Group budget", "Set limits by category and watch spending.", "/budgets"),
                         new FeatureLink("Savings goals", "Save together and track each milestone.", "/savings"),
-                        new FeatureLink("Financial health score", "A score for budgets, voting and emergency readiness.", "/health-score"))),
+                        new FeatureLink("Financial health score", "A score for budgets, voting and emergency readiness.", "/health-score"),
+                        new FeatureLink("Loan and savings planner", "Work out loan payments and savings growth, and compare options.", "/planner"))),
                 new FeatureSection("Decide together", "Big spending and surprises, handled as a group.", List.of(
                         new FeatureLink("Expense voting", "Approve or reject large shared expenses.", "/voting"),
                         new FeatureLink("Emergency fund", "Collect urgent money fast and watch the pool fill.", "/emergency"),
