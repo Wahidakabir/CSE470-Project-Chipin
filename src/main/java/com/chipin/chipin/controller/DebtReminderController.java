@@ -3,6 +3,7 @@ package com.chipin.chipin.controller;
 import com.chipin.chipin.dto.AssignDebtDueDateRequest;
 import com.chipin.chipin.dto.DebtReminderDTO;
 import com.chipin.chipin.dto.OverdueDashboardDTO;
+import com.chipin.chipin.model.DebtReminder;
 import com.chipin.chipin.service.DebtReminderService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
@@ -119,13 +120,18 @@ public class DebtReminderController {
         return "redirect:/reminders";
     }
 
-    @PostMapping("/run-due-check")
-    public String runDueCheck(@RequestParam String currentUser,
-                              RedirectAttributes redirectAttributes) {
+    @PostMapping({"/run", "/run-due-check"})
+    public String runReminders(@RequestParam String currentUser,
+                               RedirectAttributes redirectAttributes) {
         redirectAttributes.addAttribute("currentUser", currentUser);
         try {
-            var dash = reminderService.getOverdueDashboard(DEFAULT_GROUP_ID, currentUser, null); int created = dash != null ? dash.getOverdueCount() : 0;
-            redirectAttributes.addFlashAttribute("successMessage", "Reminder check completed. Created " + created + " reminder(s).");
+            reminderService.authorizeGroupMember(DEFAULT_GROUP_ID, currentUser);
+            List<DebtReminder> emitted = reminderService.processReminders(DEFAULT_GROUP_ID, null);
+            int created = emitted != null ? emitted.size() : 0;
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Smart reminder scan completed: " + created + " new reminder(s) created."
+            );
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
