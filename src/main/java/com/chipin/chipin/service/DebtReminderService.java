@@ -775,6 +775,18 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
 
         for (DebtOverdueCalculator.ReminderCandidate candidate : eligible) {
             if (reminderRepository.existsByIdempotencyKey(candidate.idempotencyKey())) {
+                // Re-check latest persisted overdue date in case another concurrent worker just inserted
+                // OVERDUE_INITIAL after our initial read; do not cascade into same-day OVERDUE_FOLLOWUP.
+                if (candidate.type() != DebtReminderType.PRE_DEADLINE) {
+                    LocalDate refreshedLastOverdue = findLatestOverdueSentDate(targetType, targetId, dueDate);
+                    boolean followUpSuppressed = DebtOverdueCalculator.filterEligibleForDate(
+                            candidates, refreshedLastOverdue, effectiveToday, overdueRepeatDays)
+                            .stream()
+                            .noneMatch(c -> c.type() == DebtReminderType.OVERDUE_FOLLOWUP);
+                    if (followUpSuppressed) {
+                        break;
+                    }
+                }
                 continue;
             }
             DebtReminder reminder = new DebtReminder();

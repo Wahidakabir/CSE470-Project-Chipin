@@ -485,6 +485,62 @@ class DebtReminderServiceTest {
         }
     }
 
+    // 11. Deterministic interleaving reproducing the exact pre-save / existsByIdempotencyKey race
+    @Test
+    void deterministicInterleavingAtDayFour_whenWinnerInsertsInitialBeforeLoserIdempotencyCheck_noFollowUpCreated() throws Exception {
+        addApprovedDebt("Afifa", "Mufliha", 750.0);
+        LocalDate dueDate = LocalDate.of(2026, 6, 5);
+        reminderService.assignDueDate(GROUP, "Afifa", "Mufliha", "Afifa", dueDate, LocalDate.of(2026, 6, 1), null);
+        LocalDate dayFour = dueDate.plusDays(4);
+
+        CountDownLatch loserReadEmptyHistory = new CountDownLatch(1);
+        CountDownLatch winnerCommittedInitial = new CountDownLatch(1);
+
+        // Force Thread B (loser) to observe lastOverdueSentDate == null first, wait until Thread A inserts
+        // OVERDUE_INITIAL into reminderStore, and only then run existsByIdempotencyKey(OVERDUE_INITIAL).
+        when(reminderRepository.existsByIdempotencyKey(anyString())).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            if ("worker-loser".equals(Thread.currentThread().getName()) && key.endsWith(":OVERDUE_INITIAL")) {
+                loserReadEmptyHistory.countDown();
+                assertTrue(winnerCommittedInitial.await(5, TimeUnit.SECONDS), "Winner did not insert in time");
+            }
+            synchronized (reminderStore) {
+                return reminderStore.values().stream().anyMatch(r -> key.equals(r.getIdempotencyKey()));
+            }
+        });
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<List<DebtReminder>> loserFuture = pool.submit(() -> {
+                String prev = Thread.currentThread().getName();
+                Thread.currentThread().setName("worker-loser");
+                try {
+                    return reminderService.processReminders(GROUP, dayFour);
+                } finally {
+                    Thread.currentThread().setName(prev);
+                }
+            });
+
+            Future<List<DebtReminder>> winnerFuture = pool.submit(() -> {
+                assertTrue(loserReadEmptyHistory.await(5, TimeUnit.SECONDS), "Loser did not reach barrier");
+                List<DebtReminder> res = reminderService.processReminders(GROUP, dayFour);
+                winnerCommittedInitial.countDown();
+                return res;
+            });
+
+            List<DebtReminder> winnerResult = winnerFuture.get(10, TimeUnit.SECONDS);
+            List<DebtReminder> loserResult = loserFuture.get(10, TimeUnit.SECONDS);
+
+            assertEquals(1, winnerResult.size());
+            assertTrue(loserResult.isEmpty(), "Loser must not cascade into same-day OVERDUE_FOLLOWUP");
+            assertEquals(1, reminderStore.size());
+            assertEquals(DebtReminderType.OVERDUE_INITIAL, reminderStore.values().iterator().next().getReminderType());
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
     private void wireVerificationRepository() {
         AtomicLong seq = new AtomicLong(1);
         when(verificationRepository.saveAndFlush(any(PaymentVerification.class))).thenAnswer(inv -> {

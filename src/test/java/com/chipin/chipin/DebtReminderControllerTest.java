@@ -130,5 +130,30 @@ class DebtReminderControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/reminders?currentUser=Afifa+%26+Co%2FTest"))
                 .andExpect(flash().attributeExists("successMessage"));
+        verify(reminderService).authorizeGroupMember("group_01", specialUser);
+        verify(reminderService).processReminders("group_01", null);
+    }
+
+    @Test
+    void manualScan_authorizesBeforeProcessing_andAliasPathWorksConsistently() throws Exception {
+        when(reminderService.authorizeGroupMember("group_01", "Outsider"))
+                .thenThrow(new SecurityException("Access denied: outsider"));
+
+        mvc.perform(post("/reminders/run").param("currentUser", "Outsider"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reminders?currentUser=Outsider"))
+                .andExpect(flash().attribute("errorMessage", "Access denied: outsider"));
+        verify(reminderService, never()).processReminders(anyString(), any());
+
+        DebtReminder created = new DebtReminder();
+        created.setId(99L);
+        when(reminderService.authorizeGroupMember("group_01", "Afifa")).thenReturn("Afifa");
+        when(reminderService.processReminders("group_01", null)).thenReturn(List.of(created));
+
+        mvc.perform(post("/reminders/run-due-check").param("currentUser", "Afifa"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reminders?currentUser=Afifa"))
+                .andExpect(flash().attribute("successMessage",
+                        "Smart reminder scan completed: 1 new reminder(s) created."));
     }
 }
