@@ -38,7 +38,6 @@
         <h2>Register an asset</h2>
         <p class="meta form-note">Enter what each member paid. The price is the total, and each share follows what that member paid.</p>
         <form th:action="@{/assets/create}" method="post">
-            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
             <div class="form-grid">
                 <div class="form-group span-2">
                     <label for="assetName">Asset name</label>
@@ -94,6 +93,10 @@
 
         <!-- Owners -->
         <h4>Owners</h4>
+        <div class="owner-donut">
+            <span class="d-owner" th:each="o : ${v.owners}"
+                  th:attr="data-name=${o.userId},data-share=${o.sharePercent}"></span>
+        </div>
         <div class="table-scroll">
         <table class="data-table">
             <thead>
@@ -117,7 +120,6 @@
                 <td class="num" th:text="${o.uses}">0</td>
                 <td class="num">
                     <form th:if="${v.buyoutPossible}" th:action="@{/assets/{id}/buyout(id=${v.asset.id})}" method="post">
-                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                         <input type="hidden" name="leavingUserId" th:value="${o.userId}"/>
                         <button type="submit" class="btn btn-small btn-danger"
                                 th:text="'Buy out for ৳' + ${o.shareValue}">Buy out</button>
@@ -137,14 +139,12 @@
         <!-- Actions -->
         <div class="asset-actions">
             <form th:action="@{/assets/{id}/use(id=${v.asset.id})}" method="post" class="action-box">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                 <strong>Used it?</strong>
                 <span class="meta">Logged uses decide how the next cost is split.</span>
                 <button type="submit" class="btn btn-secondary" th:text="'Log a use for ' + ${currentUser}">Log a use</button>
             </form>
 
             <form th:action="@{/assets/{id}/costs(id=${v.asset.id})}" method="post" class="action-box">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                 <strong>Add a repair or running cost</strong>
                 <span class="meta" th:if="${v.usesSinceLastCost > 0}">
                     Will be split by the <span th:text="${v.usesSinceLastCost}">4</span> uses logged since the last cost.
@@ -165,7 +165,6 @@
 
             <form th:if="${!#lists.isEmpty(v.nonOwners)}" th:action="@{/assets/{id}/buyin(id=${v.asset.id})}"
                   method="post" class="action-box">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                 <strong>Add a new owner</strong>
                 <span class="meta">They pay for their share at today's value. Existing owners give up share in proportion.</span>
                 <div class="inline-fields">
@@ -189,6 +188,7 @@
 
     </main>
 </div>
+<script th:src="@{/js/asset-donut.js}"></script>
 </body>
 </html>
 

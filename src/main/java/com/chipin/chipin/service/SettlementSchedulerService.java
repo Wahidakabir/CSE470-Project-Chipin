@@ -251,6 +251,21 @@ public class SettlementSchedulerService {
         }
     }
 
+    // Guards for the web layer: a member may only change schedules and reminders of their own group.
+    public void requireScheduleInGroup(Long scheduleId, String groupId) {
+        if (!groupId.equals(find(scheduleId).getGroupId())) {
+            throw new IllegalArgumentException("That schedule does not belong to your group.");
+        }
+    }
+
+    public void requireReminderInGroup(Long reminderId, String groupId) {
+        SettlementReminder reminder = reminderRepository.findById(reminderId)
+                .orElseThrow(() -> new IllegalArgumentException("That reminder no longer exists."));
+        if (!groupId.equals(reminder.getGroupId())) {
+            throw new IllegalArgumentException("That reminder does not belong to your group.");
+        }
+    }
+
     private SettlementSchedule find(Long scheduleId) {
         Optional<SettlementSchedule> schedule = scheduleRepository.findById(scheduleId);
         return schedule.orElseThrow(() -> new IllegalArgumentException("That schedule no longer exists."));

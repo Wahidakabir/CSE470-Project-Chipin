@@ -52,7 +52,6 @@
             <h2>Your rules</h2>
             <p class="meta rules-note">These apply to payments <span th:text="${currentUser}">you</span> make.</p>
             <form th:action="@{/roundup/settings}" method="post" class="card rules">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
 
                 <label class="switch-row">
                     <input type="checkbox" name="enabled" value="true" th:checked="${overview.settings.enabled}"/>

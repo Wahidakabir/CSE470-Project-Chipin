@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/settlement-scheduler.css}">
+    <link rel="stylesheet" th:href="@{/css/status-badges.css}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
@@ -36,7 +37,6 @@
             </p>
         </div>
         <form th:action="@{/settlement-scheduler/run-due}" method="post" class="hero-action">
-            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
             <button type="submit" class="btn btn-secondary" th:classappend="${overview.hasDueSchedule()} ? 'btn-primary'">
                 Run due schedules now
             </button>
@@ -49,7 +49,6 @@
         <div>
             <h2>New schedule</h2>
             <form th:action="@{/settlement-scheduler/create}" method="post" class="card schedule-form" id="scheduleForm">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
 
                 <div class="field">
                     <span class="field-label">How often</span>
@@ -129,7 +128,6 @@
                     <div class="reminder-actions">
                         <a class="btn btn-secondary btn-small" th:href="@{/debts(currentUser=${currentUser})}">Pay on Debts</a>
                         <form th:action="@{/settlement-scheduler/reminders/{id}/done(id=${r.id})}" method="post">
-                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                             <button type="submit" class="btn btn-small btn-danger">Dismiss</button>
                         </form>
                     </div>
@@ -149,8 +147,13 @@
                      th:classappend="${!s.active} ? 'paused'">
                 <header class="schedule-head">
                     <h3 th:text="${s.description}">Last day of every month</h3>
-                    <span class="tag" th:classappend="${s.auto} ? 'tag-owed'"
-                          th:text="${s.auto} ? 'Pays automatically' : 'Sends reminders'">Sends reminders</span>
+                    <div class="head-tags">
+                        <span class="badge-status"
+                              th:classappend="${!s.active} ? 'badge-paused' : (${s.dueNow} ? 'badge-due' : 'badge-active')"
+                              th:text="${!s.active} ? 'Paused' : (${s.dueNow} ? 'Due now' : 'Active')">Active</span>
+                        <span class="tag" th:classappend="${s.auto} ? 'tag-owed'"
+                              th:text="${s.auto} ? 'Pays automatically' : 'Sends reminders'">Sends reminders</span>
+                    </div>
                 </header>
                 <dl class="schedule-facts">
                     <div th:if="${s.active}">
@@ -177,17 +180,14 @@
                 </dl>
                 <div class="schedule-actions">
                     <form th:action="@{/settlement-scheduler/{id}/run-now(id=${s.id})}" method="post">
-                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                         <button type="submit" class="btn btn-secondary btn-small">Run now</button>
                     </form>
                     <form th:action="@{/settlement-scheduler/{id}/toggle(id=${s.id})}" method="post">
-                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                         <input type="hidden" name="active" th:value="${!s.active}"/>
                         <button type="submit" class="btn btn-secondary btn-small"
                                 th:text="${s.active} ? 'Pause' : 'Resume'">Pause</button>
                     </form>
                     <form th:action="@{/settlement-scheduler/{id}/delete(id=${s.id})}" method="post">
-                        <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                         <button type="submit" class="btn btn-small btn-danger"
                                 onclick="return confirm('Delete this schedule?');">Delete</button>
                     </form>

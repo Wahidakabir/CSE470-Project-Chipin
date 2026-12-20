@@ -31,3 +31,14 @@
   .bill-header { flex-direction: column; }
   .amount-badge { text-align: left; }
 }
+
+/* member colours (applied by member-colours.js) */
+.member-chip { display: inline-flex; align-items: center; gap: 6px; }
+.tag.member-chip { background: color-mix(in srgb, var(--mc) 16%, transparent); color: var(--ink); }
+.member-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--mc); color: #ffffff; font-size: 0.7rem; font-weight: 700; line-height: 1;
+}
+.split-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin: 6px 0 14px; gap: 2px; }
+.split-seg { display: block; height: 100%; min-width: 4px; }

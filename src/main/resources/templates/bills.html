@@ -6,7 +6,7 @@
     <title>Chipin — Itemized bills</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
-    <link rel="stylesheet" th:href="@{/css/bills.css}">
+    <link rel="stylesheet" th:href="@{/css/bills.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
@@ -27,7 +27,6 @@
     <section class="card">
         <h2>Start a new bill</h2>
         <form th:action="@{/bills/create}" method="post" class="form-grid">
-            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
 
             <div class="form-group">
                 <label>Bill Title</label>
@@ -111,12 +110,11 @@
                 <tr th:each="iv : ${v.items}">
                     <td th:text="${iv.item.name}"></td>
                     <td>
-                        <span th:each="u : ${iv.assignees}" class="tag" th:text="${u}"></span>
+                        <span th:each="u : ${iv.assignees}" class="tag" th:attr="data-member=${u}" th:text="${u}"></span>
                     </td>
                     <td class="num" th:text="'৳' + ${iv.item.amount}"></td>
                     <td th:if="${v.draft}" class="num">
                         <form th:action="@{/bills/items/{itemId}/delete(itemId=${iv.item.id})}" method="post">
-                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                             <button type="submit" class="btn btn-small btn-danger">Remove</button>
                         </form>
                     </td>
@@ -127,7 +125,6 @@
 
             <!-- Add item (draft only) -->
             <form th:if="${v.draft}" th:action="@{/bills/{id}/items(id=${v.bill.id})}" method="post" class="item-form">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                 <input type="text" name="name" placeholder="Item name (e.g., Pizza)" required/>
                 <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount" required/>
                 <div class="member-checks">
@@ -142,7 +139,6 @@
 
             <!-- Tax, tip, discount -->
             <form th:if="${v.draft}" th:action="@{/bills/{id}/extras(id=${v.bill.id})}" method="post" class="extras-form">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                 <label>Tax <input type="number" step="0.01" min="0" name="tax" th:value="${v.bill.tax}"/></label>
                 <label>Service <input type="number" step="0.01" min="0" name="serviceCharge" th:value="${v.bill.serviceCharge}"/></label>
                 <label>Tip <input type="number" step="0.01" min="0" name="tip" th:value="${v.bill.tip}"/></label>
@@ -161,7 +157,7 @@
             <!-- Who owes what -->
             <div th:if="${!#lists.isEmpty(v.shares)}">
                 <h4 th:text="${v.draft} ? 'Split preview' : 'Final split'"></h4>
-                <table class="data-table">
+                <table class="data-table" data-split>
                     <thead>
                     <tr>
                         <th>Member</th>
@@ -171,9 +167,9 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="s : ${v.shares}">
+                    <tr th:each="s : ${v.shares}" th:attr="data-member=${s.userId},data-total=${s.total}">
                         <td>
-                            <span th:text="${s.userId}"></span>
+                            <span th:attr="data-member=${s.userId}" th:text="${s.userId}"></span>
                             <span th:if="${s.userId == v.bill.paidByUserId}" class="tag tag-payer">paid the bill</span>
                         </td>
                         <td class="num" th:text="'৳' + ${s.subtotal}"></td>
@@ -186,11 +182,9 @@
 
             <div th:if="${v.draft}" class="bill-actions">
                 <form th:action="@{/bills/{id}/finalize(id=${v.bill.id})}" method="post">
-                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                     <button type="submit" class="btn btn-verify">Finalize and log to ledger</button>
                 </form>
                 <form th:action="@{/bills/{id}/delete(id=${v.bill.id})}" method="post">
-                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                     <button type="submit" class="btn btn-danger">Delete draft</button>
                 </form>
             </div>
@@ -199,6 +193,7 @@
 
     </main>
 </div>
+<script th:src="@{/js/member-colours.js(v=2)}"></script>
 </body>
 </html>
 

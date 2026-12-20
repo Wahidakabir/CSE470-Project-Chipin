@@ -83,3 +83,14 @@
   .balance-row { grid-template-columns: 90px 1fr 110px; }
   .balance-key { padding: 0 110px 6px 104px; }
 }
+
+/* "You owe / You are owed" summary */
+.my-debts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+.my-card { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 12px;
+           background: var(--surface); border: 1px solid var(--line); border-left-width: 5px; }
+.my-owe { border-left-color: var(--owe); }
+.my-owed { border-left-color: var(--brand); }
+.my-label { font-size: 0.85rem; color: var(--ink-3); font-weight: 600; }
+.my-amount { font-size: 1.6rem; font-weight: 800; color: var(--ink); }
+.my-note { font-size: 0.85rem; color: var(--ink-2); }
+@media (max-width: 600px) { .my-debts { grid-template-columns: 1fr; } }

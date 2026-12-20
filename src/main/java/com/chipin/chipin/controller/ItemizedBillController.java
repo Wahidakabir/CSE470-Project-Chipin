@@ -1,6 +1,9 @@
 package com.chipin.chipin.controller;
 
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.service.ItemizedBillService;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -9,35 +12,42 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 
 // Feature 2: Itemized Receipt Splitting with Proportional Tax and Tip Allocation
+// The signed-in member, their group and the group's real members all come from the login session,
+// never from the URL and never from a fixed list.
 @Controller
 @RequestMapping("/bills")
 public class ItemizedBillController {
 
     private final ItemizedBillService billService;
+    private final BillWorkspaceService workspaces;
+    private final CurrentUserAdvice userAdvice;
 
-    private static final String DEFAULT_GROUP_ID = "group_01";
-    private static final List<String> DEMO_MEMBERS = Arrays.asList("Afifa", "Mufliha", "Musarrat", "Sayma");
-
-    public ItemizedBillController(ItemizedBillService billService) {
+    public ItemizedBillController(ItemizedBillService billService,
+                                  BillWorkspaceService workspaces,
+                                  CurrentUserAdvice userAdvice) {
         this.billService = billService;
+        this.workspaces = workspaces;
+        this.userAdvice = userAdvice;
+    }
+
+    private BillWorkspace workspace(HttpSession session) {
+        return workspaces.resolve(userAdvice.resolveGroupId(session), userAdvice.resolveCurrentUser(session));
     }
 
     @GetMapping
-    public String viewBillsPage(@RequestParam(defaultValue = "Mufliha") String currentUser, Model model) {
-        model.addAttribute("bills", billService.getGroupBillViews(DEFAULT_GROUP_ID));
-        model.addAttribute("currentUser", currentUser);
-        model.addAttribute("members", DEMO_MEMBERS);
+    public String viewBillsPage(HttpSession session, Model model) {
+        BillWorkspace ws = workspace(session);
+        model.addAttribute("bills", billService.getGroupBillViews(ws.groupId()));
+        model.addAttribute("members", ws.members());
         model.addAttribute("today", LocalDate.now());
         return "bills";
     }
 
     @PostMapping("/create")
-    public String createBill(@RequestParam String currentUser,
-                             @RequestParam String title,
+    public String createBill(@RequestParam String title,
                              @RequestParam String paidByUserId,
                              @RequestParam(required = false)
                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate billDate,
@@ -45,37 +55,44 @@ public class ItemizedBillController {
                              @RequestParam(required = false) BigDecimal serviceCharge,
                              @RequestParam(required = false) BigDecimal tip,
                              @RequestParam(required = false) BigDecimal discount,
+                             HttpSession session,
                              RedirectAttributes redirectAttributes) {
         try {
-            billService.createBill(DEFAULT_GROUP_ID, paidByUserId, title, billDate,
+            BillWorkspace ws = workspace(session);
+            if (!ws.hasMember(paidByUserId)) {
+                throw new IllegalArgumentException("The person who paid must be a member of this group.");
+            }
+            billService.createBill(ws.groupId(), paidByUserId.trim(), title, billDate,
                     tax, serviceCharge, tip, discount);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Bill created! Now add the items and choose who shared each one.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 
     @PostMapping("/{id}/items")
     public String addItem(@PathVariable Long id,
-                          @RequestParam String currentUser,
                           @RequestParam String name,
                           @RequestParam BigDecimal amount,
                           @RequestParam(required = false) List<String> assignees,
+                          HttpSession session,
                           RedirectAttributes redirectAttributes) {
         try {
+            if (assignees != null && !assignees.stream().allMatch(workspace(session)::hasMember)) {
+                throw new IllegalArgumentException("Everyone sharing an item must be a member of this group.");
+            }
             billService.addItem(id, name, amount, assignees);
             redirectAttributes.addFlashAttribute("successMessage", "Item added to the bill.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 
     @PostMapping("/items/{itemId}/delete")
     public String removeItem(@PathVariable Long itemId,
-                             @RequestParam String currentUser,
                              RedirectAttributes redirectAttributes) {
         try {
             billService.removeItem(itemId);
@@ -83,12 +100,11 @@ public class ItemizedBillController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 
     @PostMapping("/{id}/extras")
     public String updateExtras(@PathVariable Long id,
-                               @RequestParam String currentUser,
                                @RequestParam(required = false) BigDecimal tax,
                                @RequestParam(required = false) BigDecimal serviceCharge,
                                @RequestParam(required = false) BigDecimal tip,
@@ -100,12 +116,11 @@ public class ItemizedBillController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 
     @PostMapping("/{id}/finalize")
     public String finalizeBill(@PathVariable Long id,
-                               @RequestParam String currentUser,
                                RedirectAttributes redirectAttributes) {
         try {
             billService.finalizeBill(id);
@@ -114,12 +129,11 @@ public class ItemizedBillController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 
     @PostMapping("/{id}/delete")
     public String deleteDraft(@PathVariable Long id,
-                              @RequestParam String currentUser,
                               RedirectAttributes redirectAttributes) {
         try {
             billService.deleteDraft(id);
@@ -127,6 +141,6 @@ public class ItemizedBillController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/bills?currentUser=" + currentUser;
+        return "redirect:/bills";
     }
 }

@@ -36,6 +36,31 @@ public class DebtOverview {
     public int getPaymentsSaved() { return paymentsSaved; }
     public boolean isSettledUp() { return simplifiedPayments.isEmpty(); }
 
+    // What this member still has to pay, and what the others still have to pay them,
+    // using the simplified payments (the ones that actually clear the group).
+    public BigDecimal youOwe(String user) {
+        return total(user, true);
+    }
+
+    public BigDecimal owedToYou(String user) {
+        return total(user, false);
+    }
+
+    private BigDecimal total(String user, boolean asPayer) {
+        BigDecimal sum = BigDecimal.ZERO;
+        if (user == null) {
+            return sum;
+        }
+        String me = user.trim();
+        for (DebtEdge e : simplifiedPayments) {
+            String side = asPayer ? e.getFromUserId() : e.getToUserId();
+            if (side != null && side.trim().equalsIgnoreCase(me)) {
+                sum = sum.add(e.getAmount());
+            }
+        }
+        return sum;
+    }
+
     // Bar length for a member's balance as a percentage of half the track (0 to 50),
     // scaled so the biggest balance in the group fills its half.
     public int getBarWidth(MemberBalance member) {

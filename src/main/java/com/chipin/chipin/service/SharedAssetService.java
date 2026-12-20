@@ -265,6 +265,13 @@ public class SharedAssetService {
 
     // ---------- Helpers ----------
 
+    // Guard for the web layer: a member may only open or change assets of their own group.
+    public void requireAssetInGroup(Long assetId, String groupId) {
+        if (!groupId.equals(requireAsset(assetId).getGroupId())) {
+            throw new IllegalArgumentException("That asset does not belong to your group.");
+        }
+    }
+
     private SharedAsset requireAsset(Long assetId) {
         return assetRepository.findById(assetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset not found."));

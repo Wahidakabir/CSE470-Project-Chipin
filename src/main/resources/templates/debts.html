@@ -6,7 +6,8 @@
     <title>Chipin — Debts</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
-    <link rel="stylesheet" th:href="@{/css/debts.css}">
+    <link rel="stylesheet" th:href="@{/css/debts.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/status-badges.css}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
@@ -38,9 +39,22 @@
             </p>
         </div>
         <form th:if="${!overview.settledUp}" th:action="@{/debts/settle-all}" method="post">
-            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
             <button type="submit" class="btn btn-primary">Settle all</button>
         </form>
+    </section>
+
+    <!-- What the signed-in member owes and is owed -->
+    <section class="my-debts" th:if="${!overview.settledUp}">
+        <div class="my-card my-owe" th:with="amount=${overview.youOwe(currentUser)}">
+            <span class="my-label">You owe</span>
+            <span class="my-amount" th:text="'৳' + ${amount}">৳0</span>
+            <span class="my-note" th:text="${amount.signum() == 0} ? 'You do not have to pay anyone.' : 'Pay it from the list below.'"></span>
+        </div>
+        <div class="my-card my-owed" th:with="amount=${overview.owedToYou(currentUser)}">
+            <span class="my-label">You are owed</span>
+            <span class="my-amount" th:text="'৳' + ${amount}">৳0</span>
+            <span class="my-note" th:text="${amount.signum() == 0} ? 'Nobody has to pay you.' : 'Others will pay you this.'"></span>
+        </div>
     </section>
 
     <!-- Data for the graphs (read by debt-graph.js) -->
@@ -86,6 +100,7 @@
                     <span class="pay-who">
                         <strong th:text="${p.fromUserId}">Afifa</strong> pays
                         <strong th:text="${p.toUserId}">Mufliha</strong>
+                        <span class="badge-status badge-pending">Pending</span>
                     </span>
                     <span class="pay-amount" th:text="'৳' + ${p.amount}">৳510.00</span>
                     <div style="display: flex; gap: 6px;">
@@ -94,7 +109,6 @@
                         <a th:href="@{/installments(currentUser=${currentUser},prefillTo=${p.toUserId},prefillAmount=${p.amount})}"
                            class="btn btn-secondary btn-small" style="text-decoration:none;">Installments</a>
                         <form th:action="@{/debts/settle}" method="post">
-                            <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                             <input type="hidden" name="fromUserId" th:value="${p.fromUserId}"/>
                             <input type="hidden" name="toUserId" th:value="${p.toUserId}"/>
                             <input type="hidden" name="amount" th:value="${p.amount}"/>
@@ -141,13 +155,13 @@
                     </thead>
                     <tbody>
                     <tr th:each="s : ${overview.settlements}">
-                        <td><span th:text="${s.fromUserId}"></span> paid <span th:text="${s.toUserId}"></span></td>
+                        <td><span th:text="${s.fromUserId}"></span> paid <span th:text="${s.toUserId}"></span>
+                            <span class="badge-status badge-paid">Paid</span></td>
                         <td class="num" th:text="'৳' + ${s.amount}"></td>
                         <td th:text="${#temporals.format(s.settledAt, 'dd MMM, HH:mm')}"></td>
                         <td class="num">
                             <form th:if="${s.id == undoablePaymentId}" method="post"
                                   th:action="@{/debts/settlements/{id}/undo(id=${s.id})}">
-                                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                                 <button type="submit" class="btn btn-small btn-danger">Undo</button>
                             </form>
                         </td>
