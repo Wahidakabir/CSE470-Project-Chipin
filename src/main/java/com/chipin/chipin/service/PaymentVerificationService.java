@@ -498,11 +498,19 @@ public class PaymentVerificationService {
     }
 
     public List<PaymentVerification> getPendingVerificationsForReceiver(String groupId, String receiverId) {
-        return verificationRepository.findByGroupIdAndToUserIdAndStatus(groupId, receiverId, VerificationStatus.PENDING);
+        if (groupId == null || groupId.isBlank() || receiverId == null || receiverId.isBlank()) {
+            return List.of();
+        }
+        return verificationRepository.findByGroupIdAndToUserIdIgnoreCaseAndStatusOrderByCreatedAtDesc(
+                groupId.trim(), receiverId.trim(), VerificationStatus.PENDING);
     }
 
     public List<PaymentVerification> getClaimsByDebtor(String groupId, String debtorId) {
-        return verificationRepository.findByGroupIdAndFromUserIdOrderByCreatedAtDesc(groupId, debtorId);
+        if (groupId == null || groupId.isBlank() || debtorId == null || debtorId.isBlank()) {
+            return List.of();
+        }
+        return verificationRepository.findByGroupIdAndFromUserIdIgnoreCaseOrderByCreatedAtDesc(
+                groupId.trim(), debtorId.trim());
     }
 
     public List<PaymentVerification> getAllVerificationsForGroup(String groupId) {

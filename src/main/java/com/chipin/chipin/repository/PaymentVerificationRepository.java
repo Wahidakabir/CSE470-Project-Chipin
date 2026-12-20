@@ -24,7 +24,25 @@ public interface PaymentVerificationRepository extends JpaRepository<PaymentVeri
 
     List<PaymentVerification> findByGroupIdAndToUserIdAndStatus(String groupId, String toUserId, VerificationStatus status);
 
+    @Query("SELECT v FROM PaymentVerification v " +
+           "WHERE LOWER(TRIM(v.groupId)) = LOWER(TRIM(:groupId)) " +
+           "AND LOWER(TRIM(v.toUserId)) = LOWER(TRIM(:toUserId)) " +
+           "AND v.status = :status " +
+           "ORDER BY v.createdAt DESC")
+    List<PaymentVerification> findByGroupIdAndToUserIdIgnoreCaseAndStatusOrderByCreatedAtDesc(
+            @Param("groupId") String groupId,
+            @Param("toUserId") String toUserId,
+            @Param("status") VerificationStatus status);
+
     List<PaymentVerification> findByGroupIdAndFromUserIdOrderByCreatedAtDesc(String groupId, String fromUserId);
+
+    @Query("SELECT v FROM PaymentVerification v " +
+           "WHERE LOWER(TRIM(v.groupId)) = LOWER(TRIM(:groupId)) " +
+           "AND LOWER(TRIM(v.fromUserId)) = LOWER(TRIM(:fromUserId)) " +
+           "ORDER BY v.createdAt DESC")
+    List<PaymentVerification> findByGroupIdAndFromUserIdIgnoreCaseOrderByCreatedAtDesc(
+            @Param("groupId") String groupId,
+            @Param("fromUserId") String fromUserId);
 
     List<PaymentVerification> findByGroupIdAndStatus(String groupId, VerificationStatus status);
 

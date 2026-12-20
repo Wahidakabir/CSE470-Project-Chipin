@@ -8,9 +8,12 @@ import com.chipin.chipin.model.PaymentVerification;
 import com.chipin.chipin.service.DebtSimplificationService;
 import com.chipin.chipin.service.PaymentVerificationService;
 import com.chipin.chipin.service.VerificationAuthorizationService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -34,43 +37,60 @@ public class PaymentVerificationController {
     private final PaymentVerificationService verificationService;
     private final DebtSimplificationService debtService;
     private final VerificationAuthorizationService authService;
+    private final CurrentUserAdvice userAdvice;
 
+    @Autowired
     public PaymentVerificationController(PaymentVerificationService verificationService,
-                                        DebtSimplificationService debtService,
-                                        VerificationAuthorizationService authService) {
+                                         DebtSimplificationService debtService,
+                                         VerificationAuthorizationService authService,
+                                         CurrentUserAdvice userAdvice) {
         this.verificationService = verificationService;
         this.debtService = debtService;
         this.authService = authService;
+        this.userAdvice = userAdvice;
     }
+
+    public PaymentVerificationController(PaymentVerificationService verificationService,
+                                         DebtSimplificationService debtService,
+                                         VerificationAuthorizationService authService) {
+        this(verificationService, debtService, authService, null);
+    }
+
     @GetMapping
-    public String viewVerificationsPage(@RequestParam(defaultValue = "Mufliha") String currentUser,
+    public String viewVerificationsPage(@RequestParam(required = false) String currentUser,
                                         @RequestParam(required = false) String prefillFrom,
                                         @RequestParam(required = false) String prefillTo,
                                         @RequestParam(required = false) BigDecimal prefillAmount,
+                                        HttpSession session,
                                         Model model) {
-        boolean isAdmin = authService.isAdmin(currentUser);
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+
+        boolean isAdmin = authService.isAdmin(effectiveUser);
 
         List<PaymentVerificationResponseDTO> pendingForMe = verificationService
-                .getPendingVerificationsForReceiver(DEFAULT_GROUP_ID, currentUser).stream()
-                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, currentUser, isAdmin))
+                .getPendingVerificationsForReceiver(DEFAULT_GROUP_ID, effectiveUser).stream()
+                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> myClaims = verificationService
-                .getClaimsByDebtor(DEFAULT_GROUP_ID, currentUser).stream()
-                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, currentUser, isAdmin))
+                .getClaimsByDebtor(DEFAULT_GROUP_ID, effectiveUser).stream()
+                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> disputedClaims = verificationService
                 .getDisputedVerifications(DEFAULT_GROUP_ID).stream()
-                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, currentUser, isAdmin))
+                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> allHistory = verificationService
                 .getAllVerificationsForGroup(DEFAULT_GROUP_ID).stream()
-                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, currentUser, isAdmin))
+                .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
-        model.addAttribute("currentUser", currentUser);
+        model.addAttribute("currentUser", effectiveUser);
         model.addAttribute("members", DEMO_MEMBERS);
         model.addAttribute("isAdmin", isAdmin);
         model.addAttribute("pendingForMe", pendingForMe);
@@ -79,14 +99,14 @@ public class PaymentVerificationController {
         model.addAttribute("allHistory", allHistory);
         model.addAttribute("simplifiedDebts", debtService.getOverview(DEFAULT_GROUP_ID, DEMO_MEMBERS).getSimplifiedPayments());
 
-        // Prefill values from Debts page "Verify payment" action button
-        model.addAttribute("prefillFrom", prefillFrom != null ? prefillFrom : currentUser);
+        // Prefill values from Debts page "Verify payment" action button (debtor locked to logged-in user)
+        model.addAttribute("prefillFrom", effectiveUser);
         model.addAttribute("prefillTo", prefillTo);
         model.addAttribute("prefillAmount", prefillAmount);
 
         if (!model.containsAttribute("submitForm")) {
             SubmitVerificationRequest form = new SubmitVerificationRequest();
-            form.setFromUserId(prefillFrom != null ? prefillFrom : currentUser);
+            form.setFromUserId(effectiveUser);
             form.setToUserId(prefillTo);
             form.setAmount(prefillAmount);
             model.addAttribute("submitForm", form);
@@ -96,21 +116,40 @@ public class PaymentVerificationController {
 
     @PostMapping("/submit")
     public String submitClaim(@RequestParam("file") MultipartFile file,
-                              @RequestParam String currentUser,
+                              @RequestParam(required = false) String currentUser,
                               @Valid @ModelAttribute("submitForm") SubmitVerificationRequest form,
                               BindingResult bindingResult,
+                              HttpSession session,
                               RedirectAttributes redirectAttributes) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Access denied: cannot act as another user.");
+            return "redirect:/verifications";
+        }
+
+        if (form.getFromUserId() != null && !form.getFromUserId().isBlank()
+                && !matchesAuthenticatedUser(session, form.getFromUserId())) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Access denied: you cannot submit a payment claim on behalf of another user.");
+            return "redirect:/verifications";
+        }
+
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("org.springframework.validation.BindingResult.submitForm", bindingResult);
             redirectAttributes.addFlashAttribute("submitForm", form);
             redirectAttributes.addFlashAttribute("errorMessage", bindingResult.getAllErrors().get(0).getDefaultMessage());
-            return "redirect:/verifications?currentUser=" + currentUser;
+            return "redirect:/verifications";
         }
 
         try {
             verificationService.createVerificationRequest(
                     DEFAULT_GROUP_ID,
-                    form.getFromUserId(),
+                    effectiveUser,
                     form.getToUserId(),
                     form.getAmount(),
                     form.getPaymentDate(),
@@ -129,46 +168,76 @@ public class PaymentVerificationController {
             redirectAttributes.addFlashAttribute("errorMessage", "Failed to submit payment verification: " + e.getMessage());
         }
 
-        return "redirect:/verifications?currentUser=" + currentUser;
+        return "redirect:/verifications";
     }
 
     @PostMapping("/{id}/confirm")
     public String confirmPayment(@PathVariable Long id,
-                                 @RequestParam String currentUser,
+                                 @RequestParam(required = false) String currentUser,
+                                 HttpSession session,
                                  RedirectAttributes redirectAttributes) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/verifications";
+        }
+
         try {
-            PaymentVerification confirmed = verificationService.confirmPayment(id, currentUser);
+            PaymentVerification confirmed = verificationService.confirmPayment(id, effectiveUser);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Payment confirmed! Ledger updated: " + confirmed.getFromUserId() + " paid "
                             + confirmed.getToUserId() + " ৳" + confirmed.getAmount() + ".");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/verifications?currentUser=" + currentUser;
+        return "redirect:/verifications";
     }
 
     @PostMapping("/{id}/reject")
     public String rejectPayment(@PathVariable Long id,
-                                @RequestParam String currentUser,
+                                @RequestParam(required = false) String currentUser,
                                 @RequestParam String rejectionReason,
+                                HttpSession session,
                                 RedirectAttributes redirectAttributes) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/verifications";
+        }
+
         try {
-            verificationService.rejectPayment(id, currentUser, rejectionReason);
+            verificationService.rejectPayment(id, effectiveUser, rejectionReason);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Payment claim rejected. Ledger remains unresolved.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/verifications?currentUser=" + currentUser;
+        return "redirect:/verifications";
     }
 
     @PostMapping("/{id}/dispute")
     public String disputeRejection(@PathVariable Long id,
-                                   @RequestParam String currentUser,
+                                   @RequestParam(required = false) String currentUser,
                                    @RequestParam String disputeReason,
+                                   HttpSession session,
                                    RedirectAttributes redirectAttributes) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/verifications";
+        }
+
         try {
-            verificationService.disputeRejection(id, currentUser, disputeReason);
+            verificationService.disputeRejection(id, effectiveUser, disputeReason);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Rejection disputed. The claim has been forwarded to group administrators for review.");
         } catch (ActiveClaimConflictException e) {
@@ -176,32 +245,51 @@ public class PaymentVerificationController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/verifications?currentUser=" + currentUser;
+        return "redirect:/verifications";
     }
 
     @PostMapping("/{id}/admin-resolve")
     public String adminResolve(@PathVariable Long id,
-                               @RequestParam String currentUser,
+                               @RequestParam(required = false) String currentUser,
                                @RequestParam String decision,
                                @RequestParam String adminNote,
+                               HttpSession session,
                                RedirectAttributes redirectAttributes) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/verifications";
+        }
+
         try {
-            PaymentVerification resolved = verificationService.adminResolve(id, currentUser, decision, adminNote);
+            PaymentVerification resolved = verificationService.adminResolve(id, effectiveUser, decision, adminNote);
             String action = resolved.getStatus().name().contains("CONFIRMED") ? "approved and settled" : "upheld as rejected";
             redirectAttributes.addFlashAttribute("successMessage",
                     "Administrator decision recorded: Dispute " + action + ".");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
-        return "redirect:/verifications?currentUser=" + currentUser;
+        return "redirect:/verifications";
     }
 
     @GetMapping("/{id}/evidence")
     public ResponseEntity<Resource> streamEvidence(@PathVariable Long id,
-                                                   @RequestParam String currentUser) {
+                                                   @RequestParam(required = false) String currentUser,
+                                                   HttpSession session) {
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (currentUser != null && !currentUser.isBlank() && !matchesAuthenticatedUser(session, currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         try {
             PaymentVerification pv = verificationService.getVerificationById(id);
-            Resource resource = verificationService.loadEvidenceResource(id, currentUser);
+            Resource resource = verificationService.loadEvidenceResource(id, effectiveUser);
 
             String mediaType = "IMAGE".equalsIgnoreCase(pv.getFileType())
                     ? (pv.getStoredFileName().endsWith(".png") ? MediaType.IMAGE_PNG_VALUE : MediaType.IMAGE_JPEG_VALUE)
@@ -214,9 +302,47 @@ public class PaymentVerificationController {
                     .contentType(MediaType.parseMediaType(mediaType))
                     .body(resource);
         } catch (SecurityException e) {
-            return ResponseEntity.status(403).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    private String resolveAuthenticatedUser(HttpSession session) {
+        if (session == null) {
+            return null;
+        }
+        if (userAdvice != null) {
+            String resolved = userAdvice.resolveCurrentUser(session);
+            if (resolved != null && !resolved.isBlank() && !"Guest".equalsIgnoreCase(resolved)) {
+                return resolved.trim();
+            }
+        }
+        Object displayName = session.getAttribute(CurrentUserAdvice.SESSION_DISPLAY_NAME);
+        if (displayName != null && !displayName.toString().isBlank()) {
+            return displayName.toString().trim();
+        }
+        Object username = session.getAttribute(CurrentUserAdvice.SESSION_USERNAME);
+        if (username != null && !username.toString().isBlank()) {
+            return username.toString().trim();
+        }
+        return null;
+    }
+
+    private boolean matchesAuthenticatedUser(HttpSession session, String candidate) {
+        if (session == null || candidate == null || candidate.isBlank()) {
+            return false;
+        }
+        String cleanCandidate = candidate.trim();
+        String effectiveUser = resolveAuthenticatedUser(session);
+        if (effectiveUser != null && effectiveUser.equalsIgnoreCase(cleanCandidate)) {
+            return true;
+        }
+        Object displayName = session.getAttribute(CurrentUserAdvice.SESSION_DISPLAY_NAME);
+        if (displayName != null && displayName.toString().trim().equalsIgnoreCase(cleanCandidate)) {
+            return true;
+        }
+        Object username = session.getAttribute(CurrentUserAdvice.SESSION_USERNAME);
+        return username != null && username.toString().trim().equalsIgnoreCase(cleanCandidate);
     }
 }
