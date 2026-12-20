@@ -6,7 +6,7 @@
     <title>Chipin — Dashboard</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
-    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css(v=8)}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
@@ -231,6 +231,8 @@
         const searchInput = document.getElementById("featureSearch");
 
         function activateCategory(cat) {
+            // With a category open, the greeting and numbers shrink so the features are not pushed down.
+            document.body.classList.toggle("dash-compact", !!cat);
             panels.forEach(p => {
                 p.style.display = (p.dataset.category === cat) ? "" : "none";
             });

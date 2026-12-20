@@ -42,3 +42,12 @@
 }
 .split-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin: 6px 0 14px; gap: 2px; }
 .split-seg { display: block; height: 100%; min-width: 4px; }
+
+/* Edit an item inside its table row */
+.item-actions { white-space: nowrap; }
+.item-actions form { display: inline-block; margin: 0; }
+.edit-item { display: inline-block; margin-right: 6px; text-align: left; }
+.edit-item > summary { list-style: none; cursor: pointer; display: inline-block; }
+.edit-item > summary::-webkit-details-marker { display: none; }
+.edit-item[open] { display: block; margin: 8px 0; }
+.edit-item-form { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }

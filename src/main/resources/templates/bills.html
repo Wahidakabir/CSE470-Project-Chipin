@@ -113,7 +113,25 @@
                         <span th:each="u : ${iv.assignees}" class="tag" th:attr="data-member=${u}" th:text="${u}"></span>
                     </td>
                     <td class="num" th:text="'৳' + ${iv.item.amount}"></td>
-                    <td th:if="${v.draft}" class="num">
+                    <td th:if="${v.draft}" class="num item-actions">
+                        <details class="edit-item">
+                            <summary class="btn btn-small btn-secondary">Edit</summary>
+                            <form th:action="@{/bills/items/{itemId}/edit(itemId=${iv.item.id})}" method="post"
+                                  class="item-form edit-item-form">
+                                <input type="text" name="name" th:value="${iv.item.name}" required/>
+                                <input type="number" step="0.01" min="0.01" name="amount"
+                                       th:value="${iv.item.amount}" required/>
+                                <div class="member-checks">
+                                    <span class="meta">Shared by:</span>
+                                    <label th:each="m : ${members}" class="check">
+                                        <input type="checkbox" name="assignees" th:value="${m}"
+                                               th:checked="${#lists.contains(iv.assignees, m)}"/>
+                                        <span th:text="${m}"></span>
+                                    </label>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-small">Save changes</button>
+                            </form>
+                        </details>
                         <form th:action="@{/bills/items/{itemId}/delete(itemId=${iv.item.id})}" method="post">
                             <button type="submit" class="btn btn-small btn-danger">Remove</button>
                         </form>

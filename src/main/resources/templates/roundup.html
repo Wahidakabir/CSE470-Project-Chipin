@@ -6,7 +6,7 @@
     <title>Chipin — Round-up</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
-    <link rel="stylesheet" th:href="@{/css/roundup.css}">
+    <link rel="stylesheet" th:href="@{/css/roundup.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
 <body>
@@ -42,6 +42,36 @@
             <div class="pot">
                 <span class="pot-value" th:text="'৳' + ${overview.groupGoalTotal}">৳0.00</span>
                 <span class="pot-label">in group goals, from everyone</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Progress to the next saving target -->
+    <section class="card milestone">
+        <div class="milestone-head">
+            <strong th:text="'Next target: ৳' + ${overview.nextMilestone}">Next target: ৳100</strong>
+            <span class="meta" th:text="'৳' + ${overview.toNextMilestone} + ' to go'">৳40 to go</span>
+        </div>
+        <div class="milestone-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+             th:attr="aria-valuenow=${overview.milestonePercent}">
+            <span class="milestone-bar" th:style="'width:' + ${overview.milestonePercent} + '%'"></span>
+        </div>
+        <div class="milestone-ends meta">
+            <span th:text="'৳' + ${overview.previousMilestone}">৳50</span>
+            <span th:text="${overview.milestonePercent} + '%'">60%</span>
+            <span th:text="'৳' + ${overview.nextMilestone}">৳100</span>
+        </div>
+    </section>
+
+    <!-- The latest round-ups -->
+    <section class="card recent-saved" th:if="${!#lists.isEmpty(overview.myHistory)}">
+        <h2>Latest round-ups</h2>
+        <div class="recent-chart">
+            <div class="recent-col" th:each="s : ${overview.recentSavings}"
+                 th:title="'৳' + ${s.totalSaved} + ' on ' + ${#temporals.format(s.createdAt, 'dd MMM')}">
+                <span class="recent-value" th:text="'৳' + ${s.totalSaved}">৳4</span>
+                <span class="recent-bar" th:style="'height:' + ${overview.getRecentBarHeight(s)} + '%'"></span>
+                <span class="recent-date meta" th:text="${#temporals.format(s.createdAt, 'dd MMM')}">20 Dec</span>
             </div>
         </div>
     </section>

@@ -171,6 +171,53 @@ public class ItemizedBillService {
         itemRepository.delete(item);
     }
 
+    // Changes an item's name, amount and the members who shared it (drafts only).
+    @Transactional
+    public BillItem updateItem(Long itemId, String name, BigDecimal amount, List<String> userIds) {
+        BillItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new IllegalArgumentException("Item not found."));
+        requireDraft(item.getBillId());
+
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Please enter the item name.");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Item amount must be greater than 0.");
+        }
+        List<String> uniqueUsers = userIds == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(userIds));
+        if (uniqueUsers.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one member who shared this item.");
+        }
+
+        item.setName(name.trim());
+        item.setAmount(amount.setScale(2, RoundingMode.HALF_UP));
+        itemRepository.save(item);
+
+        assignmentRepository.deleteAll(assignmentRepository.findByItemId(itemId));
+        for (String userId : uniqueUsers) {
+            ItemAssignment assignment = new ItemAssignment();
+            assignment.setItemId(itemId);
+            assignment.setUserId(userId);
+            assignmentRepository.save(assignment);
+        }
+        return item;
+    }
+
+    // Guards for the web layer: a member may only change bills and items of their own group.
+    public void requireBillInGroup(Long billId, String groupId) {
+        ItemizedBill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new IllegalArgumentException("Bill not found."));
+        if (!groupId.equals(bill.getGroupId())) {
+            throw new IllegalArgumentException("That bill does not belong to your group.");
+        }
+    }
+
+    public void requireItemInGroup(Long itemId, String groupId) {
+        BillItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new IllegalArgumentException("Item not found."));
+        requireBillInGroup(item.getBillId(), groupId);
+    }
+
     @Transactional
     public void deleteDraft(Long billId) {
         ItemizedBill bill = requireDraft(billId);

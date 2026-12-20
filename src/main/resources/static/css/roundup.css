@@ -62,3 +62,18 @@
   .goal-row { grid-template-columns: 1fr; gap: 8px; }
   .goal-total { text-align: left; }
 }
+
+/* Progress to the next saving target */
+.milestone { margin-bottom: 14px; }
+.milestone-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.milestone-track { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.milestone-bar { display: block; height: 100%; border-radius: 999px; background: var(--brand); min-width: 4px; transition: width .4s ease; }
+.milestone-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.8rem; }
+
+/* Latest round-ups bar chart */
+.recent-saved { margin-bottom: 14px; }
+.recent-chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 6px; }
+.recent-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.recent-bar { width: 100%; max-width: 34px; background: var(--brand); border-radius: 6px 6px 0 0; min-height: 4px; }
+.recent-value { font-size: 0.75rem; font-weight: 700; color: var(--ink-2); }
+.recent-date { font-size: 0.7rem; }

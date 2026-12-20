@@ -168,3 +168,26 @@
   background: var(--brand-soft, #eff6ff);
   color: var(--brand, #2563eb);
 }
+
+/* Small version of the greeting and numbers while a category is open */
+body.dash-compact .pastel-hero { padding: 10px 20px; border-radius: 16px; gap: 12px; box-shadow: none; }
+body.dash-compact .pastel-hero h1 { font-size: 1.15rem; }
+body.dash-compact .pastel-hero .lead { display: none; }
+body.dash-compact .hero-right-settle { gap: 12px; flex-wrap: nowrap; }
+body.dash-compact .hero-right-settle > div { display: flex; align-items: baseline; gap: 8px; }
+body.dash-compact .hero-settle-label { margin: 0; font-size: 0.8rem; }
+body.dash-compact .hero-settle-amount { font-size: 1.15rem; }
+body.dash-compact .btn-see-debts { padding: 6px 14px; font-size: 0.8rem; }
+body.dash-compact .pastel-stats-row { gap: 10px; margin-top: 10px; }
+body.dash-compact .pastel-stat-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-radius: 12px; }
+body.dash-compact .pastel-stat-title { font-size: 0.78rem; }
+body.dash-compact .pastel-stat-num { font-size: 1rem; }
+body.dash-compact .pastel-stat-link { display: none; }
+@media (max-width: 900px) { body.dash-compact .pastel-stats-row { grid-template-columns: 1fr; } }
+
+/* Workspace & Group Sharing is only for the plain dashboard, not inside a category */
+body.dash-compact #group-controls { display: none; }
+
+
+/* "Left to settle" and "See debts" are only for the plain dashboard */
+body.dash-compact .hero-right-settle { display: none; }

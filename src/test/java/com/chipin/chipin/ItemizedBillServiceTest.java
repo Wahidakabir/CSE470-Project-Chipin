@@ -138,4 +138,48 @@ class ItemizedBillServiceTest {
         service.deleteDraft(bill.getId());
         assertEquals(0, service.getGroupBillViews(GROUP).size());
     }
+
+    @Test
+    void editingAnItemChangesTheAmountAndWhoSharesIt() {
+        ItemizedBill bill = dinner();
+        Long drinkId = service.getGroupBillViews(GROUP).get(0).getItems().stream()
+                .filter(iv -> iv.getItem().getName().equals("Drink"))
+                .findFirst().orElseThrow().getItem().getId();
+
+        service.updateItem(drinkId, "Juice", bd("300"), List.of("Sayma", "Afifa"));
+
+        BillView view = service.getGroupBillViews(GROUP).get(0);
+        assertEquals(bd("1650.00"), view.getItemsSubtotal());
+        assertTrue(view.getItems().stream().anyMatch(iv -> iv.getItem().getName().equals("Juice")
+                && iv.getAssignees().containsAll(List.of("Sayma", "Afifa")) && iv.getAssignees().size() == 2));
+        assertNotNull(bill.getId());
+    }
+
+    @Test
+    void editingRejectsBadInputAndFinalizedBills() {
+        ItemizedBill bill = dinner();
+        Long itemId = service.getGroupBillViews(GROUP).get(0).getItems().get(0).getItem().getId();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateItem(itemId, " ", bd("10"), List.of("Afifa")));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateItem(itemId, "Pizza", bd("0"), List.of("Afifa")));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateItem(itemId, "Pizza", bd("10"), List.of()));
+
+        service.finalizeBill(bill.getId());
+        assertThrows(IllegalStateException.class,
+                () -> service.updateItem(itemId, "Pizza", bd("10"), List.of("Afifa")));
+    }
+
+    @Test
+    void aBillCanOnlyBeUsedFromItsOwnGroup() {
+        ItemizedBill bill = dinner();
+        Long itemId = service.getGroupBillViews(GROUP).get(0).getItems().get(0).getItem().getId();
+
+        service.requireBillInGroup(bill.getId(), GROUP);
+        service.requireItemInGroup(itemId, GROUP);
+        assertThrows(IllegalArgumentException.class, () -> service.requireBillInGroup(bill.getId(), "grp_other"));
+        assertThrows(IllegalArgumentException.class, () -> service.requireItemInGroup(itemId, "grp_other"));
+    }
 }

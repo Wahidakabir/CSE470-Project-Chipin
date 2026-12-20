@@ -1,9 +1,11 @@
 package com.chipin.chipin.controller;
 
+import com.chipin.chipin.dto.SchedulerOverview;
 import com.chipin.chipin.model.SettlementSchedule;
 import com.chipin.chipin.model.SettlementScheduleRun;
 import com.chipin.chipin.service.BillWorkspace;
 import com.chipin.chipin.service.BillWorkspaceService;
+import com.chipin.chipin.service.SchedulerCalendar;
 import com.chipin.chipin.service.SettlementDateCalculator;
 import com.chipin.chipin.service.SettlementSchedulerService;
 import jakarta.servlet.http.HttpSession;
@@ -13,6 +15,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -39,13 +43,28 @@ public class SettlementSchedulerController {
     }
 
     @GetMapping
-    public String viewSchedulerPage(HttpSession session, Model model) {
+    public String viewSchedulerPage(@RequestParam(required = false) String month,
+                                    HttpSession session, Model model) {
         LocalDate today = LocalDate.now();
         BillWorkspace ws = workspace(session);
-        model.addAttribute("overview", schedulerService.getOverview(ws.groupId(), ws.members(), today));
+        SchedulerOverview overview = schedulerService.getOverview(ws.groupId(), ws.members(), today);
+        model.addAttribute("overview", overview);
+        model.addAttribute("calendar", SchedulerCalendar.build(parseMonth(month, today), overview.getSchedules(), today));
         model.addAttribute("members", ws.members());
         model.addAttribute("today", today);
         return "settlement-scheduler";
+    }
+
+    // "?month=2026-12" picks the calendar month; anything else shows the current month.
+    private static YearMonth parseMonth(String month, LocalDate today) {
+        if (month == null || month.isBlank()) {
+            return YearMonth.from(today);
+        }
+        try {
+            return YearMonth.parse(month.trim());
+        } catch (DateTimeParseException e) {
+            return YearMonth.from(today);
+        }
     }
 
     @PostMapping("/create")

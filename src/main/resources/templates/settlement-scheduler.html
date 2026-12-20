@@ -6,7 +6,7 @@
     <title>Chipin — Settlement scheduler</title>
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
-    <link rel="stylesheet" th:href="@{/css/settlement-scheduler.css}">
+    <link rel="stylesheet" th:href="@{/css/settlement-scheduler.css(v=3)}">
     <link rel="stylesheet" th:href="@{/css/status-badges.css}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
 </head>
@@ -133,6 +133,36 @@
                     </div>
                 </li>
             </ul>
+        </div>
+    </section>
+
+    <!-- Calendar of upcoming settlement dates -->
+    <section class="block">
+        <div class="cal-head">
+            <h2 class="cal-title" th:text="${calendar.title}">December 2026</h2>
+            <div class="cal-nav">
+                <a class="btn btn-secondary btn-small" th:href="@{/settlement-scheduler(month=${calendar.previous})}" title="Previous month">&larr;</a>
+                <a class="btn btn-secondary btn-small" th:href="@{/settlement-scheduler}">Today</a>
+                <a class="btn btn-secondary btn-small" th:href="@{/settlement-scheduler(month=${calendar.next})}" title="Next month">&rarr;</a>
+            </div>
+        </div>
+        <div class="card cal-card">
+            <table class="cal">
+                <thead>
+                <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="week : ${calendar.weeks}">
+                    <td th:each="d : ${week}" class="cal-day"
+                        th:classappend="(${d.inMonth} ? '' : 'cal-out') + (${d.today} ? ' cal-today' : '') + (${d.schedules > 0} ? ' cal-has' : '')">
+                        <span class="cal-num" th:text="${d.dayOfMonth}">1</span>
+                        <span class="cal-dot" th:if="${d.schedules > 0}"
+                              th:title="${d.schedules == 1} ? 'Settlement day' : ${d.schedules} + ' settlements'"></span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+            <p class="meta cal-note"><span class="cal-dot cal-dot-key"></span> settlement day. Paused schedules do not show.</p>
         </div>
     </section>
 

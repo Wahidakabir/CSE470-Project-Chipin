@@ -2,7 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <aside th:fragment="appbar(activePage, currentPath)" class="pastel-sidebar" aria-label="Primary sidebar">
-    <link rel="stylesheet" th:href="@{/css/dark-mode.css}">
+    <link rel="stylesheet" th:href="@{/css/dark-mode.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/sidebar-summary.css}">
     <script>
         (function () {
             var KEY = 'chipin-theme';
@@ -39,6 +40,22 @@
         <a class="nav-pill sidebar-cat-link" data-cat="own-learn"
            th:href="@{/dashboard(cat='own-learn')}">Own and learn</a>
     </nav>
+    <!-- Small summary of what is left to settle (only when the page could load it) -->
+    <a class="side-summary" th:if="${sidebarSummary != null}" th:href="@{/settlement-scheduler}"
+       aria-label="Settlement summary">
+        <span class="side-label">To settle</span>
+        <span class="side-done" th:if="${sidebarSummary.settledUp}">All settled up</span>
+        <span th:unless="${sidebarSummary.settledUp}">
+            <span class="side-amount" th:text="'৳' + ${sidebarSummary.amountToSettle}">৳0</span>
+            <span class="side-sub"
+                  th:text="${sidebarSummary.paymentsNeeded} + (${sidebarSummary.paymentsNeeded == 1} ? ' payment needed' : ' payments needed')">3 payments needed</span>
+        </span>
+        <span class="side-rows">
+            <span class="side-row"><span>Reminders</span><strong th:text="${sidebarSummary.openReminders}">0</strong></span>
+            <span class="side-row"><span>Next run</span>
+                <strong th:text="${sidebarSummary.nextScheduledRun != null} ? ${#temporals.format(sidebarSummary.nextScheduledRun, 'd MMM')} : 'None'">None</strong></span>
+        </span>
+    </a>
 
     <div class="sidebar-controls">
         <form th:if="${personalWorkspaceKey != null}" th:action="@{/groups/switch}" method="post" style="margin:0; width:100%;">

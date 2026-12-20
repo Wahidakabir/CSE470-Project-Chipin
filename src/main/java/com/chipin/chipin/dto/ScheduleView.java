@@ -26,6 +26,8 @@ public class ScheduleView {
 
     public Long getId() { return schedule.getId(); }
     public String getDescription() { return description; }
+    public String getFrequency() { return schedule.getFrequency(); }
+    public int getDayValue() { return schedule.getDayValue(); }
     public boolean isActive() { return schedule.isActive(); }
     public boolean isAuto() { return SettlementSchedule.MODE_AUTO.equals(schedule.getRunMode()); }
     public LocalDate getNextRunDate() { return schedule.getNextRunDate(); }

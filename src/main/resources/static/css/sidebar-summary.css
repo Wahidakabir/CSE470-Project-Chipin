@@ -1,0 +1,15 @@
+/* Small "to settle" card in the sidebar, shown on every page */
+.side-summary {
+    display: flex; flex-direction: column; gap: 4px;
+    margin: 14px 0 0; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--line, rgba(0, 0, 0, 0.12)); background: var(--surface, #fff);
+    color: var(--ink, inherit); text-decoration: none;
+}
+.side-summary:hover { border-color: var(--brand, currentColor); }
+.side-label { font-size: 0.72rem; color: var(--ink-3, #6b7280); font-weight: 600; }
+.side-amount { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.side-sub { display: block; font-size: 0.78rem; color: var(--ink-2, #4b5563); }
+.side-done { font-size: 0.95rem; font-weight: 700; color: var(--brand, #0f766e); }
+.side-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line, rgba(0, 0, 0, 0.12)); }
+.side-row { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--ink-2, #4b5563); }
+.side-row strong { color: var(--ink, inherit); font-weight: 700; }

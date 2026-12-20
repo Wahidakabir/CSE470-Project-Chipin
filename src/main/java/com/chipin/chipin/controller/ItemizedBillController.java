@@ -72,6 +72,25 @@ public class ItemizedBillController {
         return "redirect:/bills";
     }
 
+    // Bill and item ids come from the URL, so each action first checks they belong to the member's own group.
+    private BillWorkspace billWorkspace(HttpSession session, Long billId) {
+        BillWorkspace ws = workspace(session);
+        billService.requireBillInGroup(billId, ws.groupId());
+        return ws;
+    }
+
+    private BillWorkspace itemWorkspace(HttpSession session, Long itemId) {
+        BillWorkspace ws = workspace(session);
+        billService.requireItemInGroup(itemId, ws.groupId());
+        return ws;
+    }
+
+    private void requireMembers(BillWorkspace ws, List<String> names) {
+        if (names != null && !names.stream().allMatch(ws::hasMember)) {
+            throw new IllegalArgumentException("Everyone sharing an item must be a member of this group.");
+        }
+    }
+
     @PostMapping("/{id}/items")
     public String addItem(@PathVariable Long id,
                           @RequestParam String name,
@@ -80,9 +99,7 @@ public class ItemizedBillController {
                           HttpSession session,
                           RedirectAttributes redirectAttributes) {
         try {
-            if (assignees != null && !assignees.stream().allMatch(workspace(session)::hasMember)) {
-                throw new IllegalArgumentException("Everyone sharing an item must be a member of this group.");
-            }
+            requireMembers(billWorkspace(session, id), assignees);
             billService.addItem(id, name, amount, assignees);
             redirectAttributes.addFlashAttribute("successMessage", "Item added to the bill.");
         } catch (Exception e) {
@@ -91,10 +108,29 @@ public class ItemizedBillController {
         return "redirect:/bills";
     }
 
+    @PostMapping("/items/{itemId}/edit")
+    public String editItem(@PathVariable Long itemId,
+                           @RequestParam String name,
+                           @RequestParam BigDecimal amount,
+                           @RequestParam(required = false) List<String> assignees,
+                           HttpSession session,
+                           RedirectAttributes redirectAttributes) {
+        try {
+            requireMembers(itemWorkspace(session, itemId), assignees);
+            billService.updateItem(itemId, name, amount, assignees);
+            redirectAttributes.addFlashAttribute("successMessage", "Item updated.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return "redirect:/bills";
+    }
+
     @PostMapping("/items/{itemId}/delete")
     public String removeItem(@PathVariable Long itemId,
+                             HttpSession session,
                              RedirectAttributes redirectAttributes) {
         try {
+            itemWorkspace(session, itemId);
             billService.removeItem(itemId);
             redirectAttributes.addFlashAttribute("successMessage", "Item removed.");
         } catch (Exception e) {
@@ -109,8 +145,10 @@ public class ItemizedBillController {
                                @RequestParam(required = false) BigDecimal serviceCharge,
                                @RequestParam(required = false) BigDecimal tip,
                                @RequestParam(required = false) BigDecimal discount,
+                               HttpSession session,
                                RedirectAttributes redirectAttributes) {
         try {
+            billWorkspace(session, id);
             billService.updateExtras(id, tax, serviceCharge, tip, discount);
             redirectAttributes.addFlashAttribute("successMessage", "Tax, tip and discount updated.");
         } catch (Exception e) {
@@ -121,8 +159,10 @@ public class ItemizedBillController {
 
     @PostMapping("/{id}/finalize")
     public String finalizeBill(@PathVariable Long id,
+                               HttpSession session,
                                RedirectAttributes redirectAttributes) {
         try {
+            billWorkspace(session, id);
             billService.finalizeBill(id);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Bill finalized! Each member's share was saved and the expense was logged to the group ledger.");
@@ -134,8 +174,10 @@ public class ItemizedBillController {
 
     @PostMapping("/{id}/delete")
     public String deleteDraft(@PathVariable Long id,
+                              HttpSession session,
                               RedirectAttributes redirectAttributes) {
         try {
+            billWorkspace(session, id);
             billService.deleteDraft(id);
             redirectAttributes.addFlashAttribute("successMessage", "Draft bill deleted.");
         } catch (Exception e) {

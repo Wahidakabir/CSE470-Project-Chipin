@@ -94,3 +94,11 @@ html[data-theme="dark"] .brand-mark { color: var(--ink); }
 .theme-toggle .icon-moon { display: none; }
 html[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
 html[data-theme="dark"] .theme-toggle .icon-moon { display: inline; }
+
+/* sidebar summary card in dark mode */
+html[data-theme="dark"] .side-summary { background: var(--surface, #1f2430); }
+
+/* feature tiles and dashboard cards: readable text on dark backgrounds */
+html[data-theme="dark"] .pastel-tile-title { color: #f1f4fb; }
+html[data-theme="dark"] .pastel-tile-desc { color: #c4cbe0; }
+html[data-theme="dark"] .pastel-stat-link { color: #7be0ae; }
