@@ -480,4 +480,39 @@ class PaymentVerificationServiceTest {
 
         assertTrue(conflict.getMessage().contains("Cannot dispute this claim"));
     }
+
+    @Test
+    void claimRetrievalQueries_caseInsensitiveAndTrimmed_delegatesToNormalizedQueries() {
+        PaymentVerification pv = new PaymentVerification();
+        pv.setId(55L);
+        pv.setGroupId("group_01");
+        pv.setFromUserId("Afifa");
+        pv.setToUserId("Mufliha");
+        pv.setStatus(VerificationStatus.PENDING);
+
+        when(verificationRepository.findByGroupIdAndFromUserIdIgnoreCaseOrderByCreatedAtDesc("group_01", "Afifa"))
+                .thenReturn(List.of(pv));
+        when(verificationRepository.findByGroupIdAndToUserIdIgnoreCaseAndStatusOrderByCreatedAtDesc(
+                "group_01", "Mufliha", VerificationStatus.PENDING))
+                .thenReturn(List.of(pv));
+
+        List<PaymentVerification> debtorClaims = service.getClaimsByDebtor("  group_01  ", "  Afifa  ");
+        List<PaymentVerification> receiverPending = service.getPendingVerificationsForReceiver("  group_01  ", "  Mufliha  ");
+
+        assertEquals(1, debtorClaims.size());
+        assertEquals(55L, debtorClaims.get(0).getId());
+        assertEquals(1, receiverPending.size());
+        assertEquals(55L, receiverPending.get(0).getId());
+    }
+
+    @Test
+    void verificationAuthorizationService_isAdmin_isCaseInsensitiveAndTrimmed() {
+        VerificationAuthorizationService realAuth = new VerificationAuthorizationService("Afifa, Test User");
+
+        assertTrue(realAuth.isAdmin("Afifa"));
+        assertTrue(realAuth.isAdmin("afifa"));
+        assertTrue(realAuth.isAdmin("  AFIFA  "));
+        assertTrue(realAuth.isAdmin("test user"));
+        assertFalse(realAuth.isAdmin("Mufliha"));
+    }
 }

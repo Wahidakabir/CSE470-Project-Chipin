@@ -35,7 +35,8 @@ public class VerificationAuthorizationService {
         if (userId == null || userId.isBlank()) {
             return false;
         }
-        return adminUsers.contains(userId.trim());
+        String cleanUser = userId.trim();
+        return adminUsers.stream().anyMatch(admin -> admin.equalsIgnoreCase(cleanUser));
     }
 
     /**
