@@ -1,11 +1,13 @@
 package com.chipin.chipin.controller;
 
-
 import com.chipin.chipin.dto.PaymentVerificationResponseDTO;
 import com.chipin.chipin.dto.SubmitVerificationRequest;
 import com.chipin.chipin.exception.ActiveClaimConflictException;
 import com.chipin.chipin.model.PaymentVerification;
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.service.DebtSimplificationService;
+import com.chipin.chipin.service.GroupService;
 import com.chipin.chipin.service.PaymentVerificationService;
 import com.chipin.chipin.service.VerificationAuthorizationService;
 import jakarta.servlet.http.HttpSession;
@@ -38,22 +40,77 @@ public class PaymentVerificationController {
     private final DebtSimplificationService debtService;
     private final VerificationAuthorizationService authService;
     private final CurrentUserAdvice userAdvice;
+    private final BillWorkspaceService workspaces;
+    private final GroupService groupService;
 
     @Autowired
     public PaymentVerificationController(PaymentVerificationService verificationService,
                                          DebtSimplificationService debtService,
                                          VerificationAuthorizationService authService,
-                                         CurrentUserAdvice userAdvice) {
+                                         CurrentUserAdvice userAdvice,
+                                         BillWorkspaceService workspaces,
+                                         @Autowired(required = false) GroupService groupService) {
         this.verificationService = verificationService;
         this.debtService = debtService;
         this.authService = authService;
         this.userAdvice = userAdvice;
+        this.workspaces = workspaces;
+        this.groupService = groupService;
+    }
+
+    public PaymentVerificationController(PaymentVerificationService verificationService,
+                                         DebtSimplificationService debtService,
+                                         VerificationAuthorizationService authService,
+                                         CurrentUserAdvice userAdvice) {
+        this(verificationService, debtService, authService, userAdvice, null, null);
     }
 
     public PaymentVerificationController(PaymentVerificationService verificationService,
                                          DebtSimplificationService debtService,
                                          VerificationAuthorizationService authService) {
-        this(verificationService, debtService, authService, null);
+        this(verificationService, debtService, authService, null, null, null);
+    }
+
+    private BillWorkspace resolveWorkspace(HttpSession session, String effectiveUser) {
+        if (workspaces == null || userAdvice == null) {
+            return new BillWorkspace(DEFAULT_GROUP_ID, DEMO_MEMBERS);
+        }
+        BillWorkspace ws = workspaces.resolve(userAdvice.resolveGroupId(session), effectiveUser);
+        if (ws.groupId().startsWith("grp_") && !ws.hasMember(effectiveUser)) {
+            throw new SecurityException("Access denied: you are not a member of the active group.");
+        }
+        return ws;
+    }
+
+    private boolean isWorkspaceAdmin(BillWorkspace ws, String effectiveUser) {
+        if (ws.groupId().startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(ws.groupId())
+                    .map(group -> {
+                        String ownerUsername = group.getOwnerUsername();
+                        if (ownerUsername == null) {
+                            return false;
+                        }
+                        if (effectiveUser.equalsIgnoreCase(ownerUsername)) {
+                            return true;
+                        }
+                        return groupService.getMembers(group.getId()).stream()
+                                .anyMatch(m -> ownerUsername.equalsIgnoreCase(m.getMemberUsername())
+                                        && effectiveUser.equalsIgnoreCase(m.getMemberDisplayName()));
+                    })
+                    .orElse(false);
+        }
+        return authService.isAdmin(effectiveUser);
+    }
+
+    private PaymentVerification requireVerificationInWorkspace(Long id, BillWorkspace ws) {
+        if (workspaces == null) {
+            return null;
+        }
+        PaymentVerification pv = verificationService.getVerificationById(id);
+        if (!ws.groupId().equalsIgnoreCase(pv.getGroupId())) {
+            throw new SecurityException("Access denied: payment claim #" + id + " belongs to another group.");
+        }
+        return pv;
     }
 
     @GetMapping
@@ -68,36 +125,37 @@ public class PaymentVerificationController {
             return "redirect:/login";
         }
 
-        boolean isAdmin = authService.isAdmin(effectiveUser);
+        BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+        boolean isAdmin = isWorkspaceAdmin(ws, effectiveUser);
 
         List<PaymentVerificationResponseDTO> pendingForMe = verificationService
-                .getPendingVerificationsForReceiver(DEFAULT_GROUP_ID, effectiveUser).stream()
+                .getPendingVerificationsForReceiver(ws.groupId(), effectiveUser).stream()
                 .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> myClaims = verificationService
-                .getClaimsByDebtor(DEFAULT_GROUP_ID, effectiveUser).stream()
+                .getClaimsByDebtor(ws.groupId(), effectiveUser).stream()
                 .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> disputedClaims = verificationService
-                .getDisputedVerifications(DEFAULT_GROUP_ID).stream()
+                .getDisputedVerifications(ws.groupId()).stream()
                 .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         List<PaymentVerificationResponseDTO> allHistory = verificationService
-                .getAllVerificationsForGroup(DEFAULT_GROUP_ID).stream()
+                .getAllVerificationsForGroup(ws.groupId()).stream()
                 .map(pv -> PaymentVerificationResponseDTO.fromEntity(pv, effectiveUser, isAdmin))
                 .toList();
 
         model.addAttribute("currentUser", effectiveUser);
-        model.addAttribute("members", DEMO_MEMBERS);
+        model.addAttribute("members", ws.members());
         model.addAttribute("isAdmin", isAdmin);
         model.addAttribute("pendingForMe", pendingForMe);
         model.addAttribute("myClaims", myClaims);
         model.addAttribute("disputedClaims", disputedClaims);
         model.addAttribute("allHistory", allHistory);
-        model.addAttribute("simplifiedDebts", debtService.getOverview(DEFAULT_GROUP_ID, DEMO_MEMBERS).getSimplifiedPayments());
+        model.addAttribute("simplifiedDebts", debtService.getOverview(ws.groupId(), ws.members()).getSimplifiedPayments());
 
         // Prefill values from Debts page "Verify payment" action button (debtor locked to logged-in user)
         model.addAttribute("prefillFrom", effectiveUser);
@@ -147,8 +205,12 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            if (!ws.hasMember(form.getToUserId())) {
+                throw new IllegalArgumentException("Payee must be a member of the active group.");
+            }
             verificationService.createVerificationRequest(
-                    DEFAULT_GROUP_ID,
+                    ws.groupId(),
                     effectiveUser,
                     form.getToUserId(),
                     form.getAmount(),
@@ -186,6 +248,8 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            requireVerificationInWorkspace(id, ws);
             PaymentVerification confirmed = verificationService.confirmPayment(id, effectiveUser);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Payment confirmed! Ledger updated: " + confirmed.getFromUserId() + " paid "
@@ -212,6 +276,8 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            requireVerificationInWorkspace(id, ws);
             verificationService.rejectPayment(id, effectiveUser, rejectionReason);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Payment claim rejected. Ledger remains unresolved.");
@@ -237,6 +303,8 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            requireVerificationInWorkspace(id, ws);
             verificationService.disputeRejection(id, effectiveUser, disputeReason);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Rejection disputed. The claim has been forwarded to group administrators for review.");
@@ -265,6 +333,8 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            requireVerificationInWorkspace(id, ws);
             PaymentVerification resolved = verificationService.adminResolve(id, effectiveUser, decision, adminNote);
             String action = resolved.getStatus().name().contains("CONFIRMED") ? "approved and settled" : "upheld as rejected";
             redirectAttributes.addFlashAttribute("successMessage",
@@ -288,7 +358,11 @@ public class PaymentVerificationController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
             PaymentVerification pv = verificationService.getVerificationById(id);
+            if (workspaces != null && !ws.groupId().equalsIgnoreCase(pv.getGroupId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             Resource resource = verificationService.loadEvidenceResource(id, effectiveUser);
 
             String mediaType = "IMAGE".equalsIgnoreCase(pv.getFileType())

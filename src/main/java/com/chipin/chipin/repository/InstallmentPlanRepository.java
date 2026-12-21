@@ -24,6 +24,8 @@ public interface InstallmentPlanRepository extends JpaRepository<InstallmentPlan
 
     List<InstallmentPlan> findByGroupIdAndStatus(String groupId, InstallmentPlanStatus status);
 
+    List<InstallmentPlan> findByStatus(InstallmentPlanStatus status);
+
     boolean existsByActivePlanKey(String activePlanKey);
 
     Optional<InstallmentPlan> findByActivePlanKey(String activePlanKey);

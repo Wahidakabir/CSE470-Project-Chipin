@@ -9,11 +9,17 @@ import com.chipin.chipin.dto.VoidExpenseRequest;
 import com.chipin.chipin.model.BudgetCategory;
 import com.chipin.chipin.model.BudgetExpense;
 import com.chipin.chipin.model.ExpenseStatus;
+import com.chipin.chipin.model.GroupBudget;
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.service.BudgetExpenseService;
 import com.chipin.chipin.service.BudgetService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,9 +36,7 @@ import java.util.stream.Collectors;
 
 /**
  * REST controller managing expense transactions recorded under group budgets in Feature 11.
- * Enforces nested resource ownership, chronological-descending ordering, and partial update semantics.
- * Resolves category metadata safely using pre-fetched category lookups to eliminate lazy-loading traversal
- * and avoid N+1 query patterns outside transaction boundaries.
+ * Enforces workspace ownership, nested resource ownership, chronological-descending ordering, and partial update semantics.
  */
 @RestController
 @RequestMapping("/api/budgets/{budgetId}/expenses")
@@ -41,20 +45,52 @@ public class BudgetExpenseApiController {
 
     private final BudgetExpenseService budgetExpenseService;
     private final BudgetService budgetService;
+    private final BillWorkspaceService workspaces;
+    private final CurrentUserAdvice userAdvice;
 
-    public BudgetExpenseApiController(BudgetExpenseService budgetExpenseService, BudgetService budgetService) {
+    @Autowired
+    public BudgetExpenseApiController(BudgetExpenseService budgetExpenseService,
+                                      BudgetService budgetService,
+                                      BillWorkspaceService workspaces,
+                                      CurrentUserAdvice userAdvice) {
         this.budgetExpenseService = budgetExpenseService;
         this.budgetService = budgetService;
+        this.workspaces = workspaces;
+        this.userAdvice = userAdvice;
     }
 
-    /**
-     * 1. Records a new financial expense transaction against a budget category.
-     * POST /api/budgets/{budgetId}/expenses
-     */
+    public BudgetExpenseApiController(BudgetExpenseService budgetExpenseService, BudgetService budgetService) {
+        this(budgetExpenseService, budgetService, null, null);
+    }
+
+    private BillWorkspace requireBudgetInWorkspace(Long budgetId, HttpSession session) {
+        if (userAdvice == null || workspaces == null) {
+            return null;
+        }
+        String user = session != null ? userAdvice.resolveCurrentUser(session) : null;
+        if (user == null || user.isBlank() || "Guest".equalsIgnoreCase(user)) {
+            throw new SecurityException("Access denied: authenticated user session is required.");
+        }
+        BillWorkspace ws = workspaces.resolve(userAdvice.resolveGroupId(session), user.trim());
+        if (ws.groupId().startsWith("grp_") && !ws.hasMember(user.trim())) {
+            throw new SecurityException("Access denied: you are not a member of the active group.");
+        }
+        GroupBudget budget = budgetService.getBudgetById(budgetId);
+        if (!ws.groupId().equalsIgnoreCase(budget.getGroupId())) {
+            throw new SecurityException("Access denied: budget #" + budgetId + " belongs to another group.");
+        }
+        return ws;
+    }
+
     @PostMapping
     public ResponseEntity<ExpenseResponseDTO> recordExpense(
             @PathVariable("budgetId") Long budgetId,
-            @Valid @RequestBody RecordExpenseRequest request) {
+            @Valid @RequestBody RecordExpenseRequest request,
+            HttpSession session) {
+        BillWorkspace ws = requireBudgetInWorkspace(budgetId, session);
+        if (ws != null && !ws.hasMember(request.getPayerId()) && !ws.hasMember(request.getPayerName())) {
+            throw new IllegalArgumentException("Payer must be a member of the active group.");
+        }
         BudgetExpense expense = budgetExpenseService.recordExpense(
                 budgetId,
                 request.getCategoryId(),
@@ -70,22 +106,17 @@ public class BudgetExpenseApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toExpenseResponseDTO(expense, budgetId, categoryNames));
     }
 
-    /**
-     * 2. Lists expense transactions for a budget, supporting optional category and status filtering.
-     * Preserves chronological-descending ordering and eliminates N+1 category queries.
-     * GET /api/budgets/{budgetId}/expenses?categoryId=...&status=...
-     */
     @GetMapping
     public ResponseEntity<List<ExpenseResponseDTO>> getExpenses(
             @PathVariable("budgetId") Long budgetId,
             @RequestParam(value = "categoryId", required = false) Long categoryId,
-            @RequestParam(value = "status", required = false) ExpenseStatus status) {
-        // Retrieve budget categories once to validate budget existence and build category lookup map
+            @RequestParam(value = "status", required = false) ExpenseStatus status,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         Map<Long, String> categoryNames = getCategoryNameMap(budgetId);
 
         List<BudgetExpense> expenses;
         if (categoryId != null) {
-            // Enforce that category belongs to this budget without traversing lazy JPA relationships
             if (!categoryNames.containsKey(categoryId)) {
                 throw new IllegalArgumentException(
                         "Category ID " + categoryId + " does not belong to budget ID " + budgetId
@@ -101,7 +132,6 @@ public class BudgetExpenseApiController {
                     : budgetExpenseService.getExpensesByBudgetId(budgetId);
         }
 
-        // Preserve chronological-descending ordering (newest first)
         List<ExpenseResponseDTO> response = expenses.stream()
                 .sorted(Comparator.comparing(BudgetExpense::getExpenseDate, Comparator.reverseOrder())
                         .thenComparing(BudgetExpense::getId, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -111,28 +141,28 @@ public class BudgetExpenseApiController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * 3. Retrieves an individual expense transaction by ID, enforcing nested budget ownership.
-     * GET /api/budgets/{budgetId}/expenses/{expenseId}
-     */
     @GetMapping("/{expenseId}")
     public ResponseEntity<ExpenseResponseDTO> getExpenseById(
             @PathVariable("budgetId") Long budgetId,
-            @PathVariable("expenseId") Long expenseId) {
+            @PathVariable("expenseId") Long expenseId,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         Map<Long, String> categoryNames = getCategoryNameMap(budgetId);
         BudgetExpense expense = getAndValidateExpenseBelongsToBudget(budgetId, expenseId, categoryNames);
         return ResponseEntity.ok(toExpenseResponseDTO(expense, budgetId, categoryNames));
     }
 
-    /**
-     * 4. Partially updates an active expense transaction, preserving omitted fields.
-     * PATCH /api/budgets/{budgetId}/expenses/{expenseId}
-     */
     @PatchMapping("/{expenseId}")
     public ResponseEntity<ExpenseResponseDTO> updateExpense(
             @PathVariable("budgetId") Long budgetId,
             @PathVariable("expenseId") Long expenseId,
-            @Valid @RequestBody UpdateExpenseRequest request) {
+            @Valid @RequestBody UpdateExpenseRequest request,
+            HttpSession session) {
+        BillWorkspace ws = requireBudgetInWorkspace(budgetId, session);
+        if (ws != null && request.getPayerName() != null && !request.getPayerName().isBlank()
+                && !ws.hasMember(request.getPayerName())) {
+            throw new IllegalArgumentException("Payer must be a member of the active group.");
+        }
         Map<Long, String> categoryNames = getCategoryNameMap(budgetId);
         getAndValidateExpenseBelongsToBudget(budgetId, expenseId, categoryNames);
 
@@ -147,20 +177,45 @@ public class BudgetExpenseApiController {
         return ResponseEntity.ok(toExpenseResponseDTO(updated, budgetId, categoryNames));
     }
 
-    /**
-     * 5. Voids an expense transaction with a mandatory cancellation reason.
-     * POST /api/budgets/{budgetId}/expenses/{expenseId}/void
-     */
     @PostMapping("/{expenseId}/void")
     public ResponseEntity<ExpenseResponseDTO> voidExpense(
             @PathVariable("budgetId") Long budgetId,
             @PathVariable("expenseId") Long expenseId,
-            @Valid @RequestBody VoidExpenseRequest request) {
+            @Valid @RequestBody VoidExpenseRequest request,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         Map<Long, String> categoryNames = getCategoryNameMap(budgetId);
         getAndValidateExpenseBelongsToBudget(budgetId, expenseId, categoryNames);
 
         BudgetExpense voided = budgetExpenseService.voidExpense(expenseId, request.getReason());
         return ResponseEntity.ok(toExpenseResponseDTO(voided, budgetId, categoryNames));
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<Map<String, Object>> handleSecurity(SecurityException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "status", 403,
+                "error", "Forbidden",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "status", 400,
+                "error", "Bad Request",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "status", 409,
+                "error", "Conflict",
+                "message", ex.getMessage()
+        ));
     }
 
     // ==========================================
