@@ -54,6 +54,54 @@ public class PaymentVerificationService {
     private AnomalyEngine anomalyEngine;
     @Autowired(required = false)
     private AccountStatusService accountStatus;
+    @Autowired(required = false)
+    private GroupService groupService;
+
+    public void setGroupService(GroupService groupService) {
+        this.groupService = groupService;
+    }
+
+    private List<String> resolveMembersForGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            return List.of();
+        }
+        String clean = groupId.trim();
+        if (clean.equalsIgnoreCase(BillWorkspace.DEMO_GROUP_ID)) {
+            return DEMO_MEMBERS;
+        }
+        if (clean.startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(clean)
+                    .map(group -> groupService.getMembers(group.getId()).stream()
+                            .map(com.chipin.chipin.model.AppGroupMember::getMemberDisplayName)
+                            .toList())
+                    .orElse(List.of());
+        }
+        return DEMO_MEMBERS;
+    }
+
+    private boolean isAuthorizedGroupAdmin(String groupId, String userId) {
+        if (userId == null || userId.isBlank()) {
+            return false;
+        }
+        String cleanUser = userId.trim();
+        if (groupId != null && groupId.startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(groupId)
+                    .map(group -> {
+                        String ownerUsername = group.getOwnerUsername();
+                        if (ownerUsername == null) {
+                            return false;
+                        }
+                        if (cleanUser.equalsIgnoreCase(ownerUsername)) {
+                            return true;
+                        }
+                        return groupService.getMembers(group.getId()).stream()
+                                .anyMatch(m -> ownerUsername.equalsIgnoreCase(m.getMemberUsername())
+                                        && cleanUser.equalsIgnoreCase(m.getMemberDisplayName()));
+                    })
+                    .orElse(false);
+        }
+        return authService != null && authService.isAdmin(cleanUser);
+    }
     public PaymentVerificationService(PaymentVerificationRepository verificationRepository,
                                       DebtSimplificationService debtService,
                                       VerificationAuthorizationService authService) {
@@ -151,9 +199,10 @@ public class PaymentVerificationService {
         BigDecimal claimedAmount = amount.setScale(2, RoundingMode.HALF_UP);
 
         // Validate debt relationship using DebtSimplificationService
-        DebtOverview overview = debtService.getOverview(cleanGroupId, DEMO_MEMBERS);
+        List<String> groupMembers = resolveMembersForGroup(cleanGroupId);
+        DebtOverview overview = debtService.getOverview(cleanGroupId, groupMembers);
         if (overview == null && groupId != null && !groupId.equals(cleanGroupId)) {
-            overview = debtService.getOverview(groupId, DEMO_MEMBERS);
+            overview = debtService.getOverview(groupId, groupMembers);
         }
         BigDecimal owes = BigDecimal.ZERO;
         BigDecimal isOwed = BigDecimal.ZERO;
@@ -404,8 +453,6 @@ public class PaymentVerificationService {
      */
     @Transactional
     public PaymentVerification adminResolve(Long verificationId, String adminId, String decision, String adminNote) {
-        authService.checkAdmin(adminId);
-
         if (decision == null || (!decision.equalsIgnoreCase("CONFIRM") && !decision.equalsIgnoreCase("REJECT"))) {
             throw new IllegalArgumentException("Admin decision must be either CONFIRM or REJECT.");
         }
@@ -416,8 +463,21 @@ public class PaymentVerificationService {
             throw new IllegalArgumentException("Administrator note cannot exceed 255 characters.");
         }
 
-        PaymentVerification verification = verificationRepository.findByIdForUpdate(verificationId)
-                .orElseThrow(() -> new IllegalArgumentException("Payment verification request not found."));
+        Optional<PaymentVerification> verificationOpt = verificationRepository.findByIdForUpdate(verificationId);
+        if (verificationOpt.isEmpty()) {
+            // Check admin role first so unauthorized callers cannot probe whether an ID exists.
+            authService.checkAdmin(adminId);
+            throw new IllegalArgumentException("Payment verification request not found.");
+        }
+        PaymentVerification verification = verificationOpt.get();
+
+        if (verification.getGroupId() != null && verification.getGroupId().startsWith("grp_")) {
+            if (!isAuthorizedGroupAdmin(verification.getGroupId(), adminId)) {
+                throw new SecurityException("Access denied: User '" + adminId + "' is not an authorized administrator for group " + verification.getGroupId() + ".");
+            }
+        } else {
+            authService.checkAdmin(adminId);
+        }
 
         if (verification.getStatus() != VerificationStatus.DISPUTED) {
             throw new IllegalStateException("Administrator review is restricted strictly to claims in DISPUTED status (Current status: "
@@ -526,7 +586,20 @@ public class PaymentVerificationService {
      */
     public Resource loadEvidenceResource(Long verificationId, String requestingUserId) throws IOException {
         PaymentVerification pv = getVerificationById(verificationId);
-        authService.checkEvidenceAccess(pv, requestingUserId);
+        if (pv.getGroupId() != null && pv.getGroupId().startsWith("grp_")) {
+            if (requestingUserId == null || requestingUserId.isBlank()) {
+                throw new SecurityException("Access denied: Anonymous users cannot access payment evidence.");
+            }
+            String user = requestingUserId.trim();
+            boolean isDebtor = user.equalsIgnoreCase(pv.getFromUserId());
+            boolean isCreditor = user.equalsIgnoreCase(pv.getToUserId());
+            boolean isGroupOwner = isAuthorizedGroupAdmin(pv.getGroupId(), user);
+            if (!isDebtor && !isCreditor && !isGroupOwner) {
+                throw new SecurityException("Access denied: You are not authorized to view this payment evidence.");
+            }
+        } else {
+            authService.checkEvidenceAccess(pv, requestingUserId);
+        }
 
         Path target = uploadDir.resolve(pv.getStoredFileName()).normalize();
         if (!target.startsWith(uploadDir.normalize())) {

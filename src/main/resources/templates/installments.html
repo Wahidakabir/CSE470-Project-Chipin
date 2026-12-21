@@ -109,7 +109,7 @@
                         <select id="toUserId" th:field="*{toUserId}" required>
                             <option value="">-- Choose Creditor --</option>
                             <option th:each="m : ${members}"
-                                    th:if="${m != currentUser}"
+                                    th:if="${!#strings.equalsIgnoreCase(m, currentUser)}"
                                     th:value="${m}"
                                     th:text="${m}"></option>
                         </select>

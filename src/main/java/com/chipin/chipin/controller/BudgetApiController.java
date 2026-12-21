@@ -13,11 +13,16 @@ import com.chipin.chipin.dto.UpdateCategoryRequest;
 import com.chipin.chipin.model.BudgetCategory;
 import com.chipin.chipin.model.BudgetStatus;
 import com.chipin.chipin.model.GroupBudget;
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.service.BudgetExpenseService;
 import com.chipin.chipin.service.BudgetService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,13 +33,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST controller managing group budget configurations, category allocations,
  * lifecycle transitions, and real-time spending summaries for Feature 11.
- * Delegates all business invariants and database transactions to the service layer.
+ * Enforces authenticated user identity and active workspace authorization.
  */
 @RestController
 @RequestMapping("/api/budgets")
@@ -43,25 +48,80 @@ public class BudgetApiController {
 
     private final BudgetService budgetService;
     private final BudgetExpenseService budgetExpenseService;
+    private final BillWorkspaceService workspaces;
+    private final CurrentUserAdvice userAdvice;
 
-    public BudgetApiController(BudgetService budgetService, BudgetExpenseService budgetExpenseService) {
+    @Autowired
+    public BudgetApiController(BudgetService budgetService,
+                               BudgetExpenseService budgetExpenseService,
+                               BillWorkspaceService workspaces,
+                               CurrentUserAdvice userAdvice) {
         this.budgetService = budgetService;
         this.budgetExpenseService = budgetExpenseService;
+        this.workspaces = workspaces;
+        this.userAdvice = userAdvice;
+    }
+
+    public BudgetApiController(BudgetService budgetService, BudgetExpenseService budgetExpenseService) {
+        this(budgetService, budgetExpenseService, null, null);
+    }
+
+    private String requireSessionUser(HttpSession session, String suppliedUser) {
+        if (userAdvice == null) {
+            return suppliedUser;
+        }
+        String resolved = session != null ? userAdvice.resolveCurrentUser(session) : null;
+        if (resolved == null || resolved.isBlank() || "Guest".equalsIgnoreCase(resolved)) {
+            throw new SecurityException("Access denied: authenticated user session is required.");
+        }
+        if (suppliedUser != null && !suppliedUser.isBlank() && !resolved.equalsIgnoreCase(suppliedUser.trim())) {
+            throw new SecurityException("Access denied: cannot act as another user.");
+        }
+        return resolved.trim();
+    }
+
+    private BillWorkspace resolveWorkspace(HttpSession session, String effectiveUser) {
+        if (workspaces == null || userAdvice == null) {
+            return null;
+        }
+        BillWorkspace ws = workspaces.resolve(userAdvice.resolveGroupId(session), effectiveUser);
+        if (ws.groupId().startsWith("grp_") && !ws.hasMember(effectiveUser)) {
+            throw new SecurityException("Access denied: you are not a member of the active group.");
+        }
+        return ws;
+    }
+
+    private GroupBudget requireBudgetInWorkspace(Long id, HttpSession session) {
+        GroupBudget budget = budgetService.getBudgetById(id);
+        if (userAdvice != null && workspaces != null) {
+            String user = requireSessionUser(session, null);
+            BillWorkspace ws = resolveWorkspace(session, user);
+            if (!ws.groupId().equalsIgnoreCase(budget.getGroupId())) {
+                throw new SecurityException("Access denied: budget #" + id + " belongs to another group.");
+            }
+        }
+        return budget;
     }
 
     // ==========================================
     // 1. Budget Endpoints
     // ==========================================
 
-    /**
-     * 1. Creates a new GroupBudget with ACTIVE status.
-     * POST /api/budgets
-     */
     @PostMapping
-    public ResponseEntity<BudgetResponseDTO> createBudget(@Valid @RequestBody CreateBudgetRequest request) {
+    public ResponseEntity<BudgetResponseDTO> createBudget(@Valid @RequestBody CreateBudgetRequest request,
+                                                          HttpSession session) {
+        String user = requireSessionUser(session, request.getCreatorId());
+        BillWorkspace ws = resolveWorkspace(session, user);
+        String groupId = request.getGroupId();
+        if (ws != null) {
+            if (groupId != null && !groupId.isBlank() && !ws.groupId().equalsIgnoreCase(groupId.trim())) {
+                throw new SecurityException("Access denied: requested group does not match your active workspace.");
+            }
+            groupId = ws.groupId();
+        }
         GroupBudget budget = budgetService.createBudget(
-                request.getGroupId(),
-                request.getCreatorId(),
+                groupId,
+                userAdvice != null ? user : request.getCreatorId(),
                 request.getName(),
                 request.getPeriodStart(),
                 request.getPeriodEnd(),
@@ -70,31 +130,33 @@ public class BudgetApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toBudgetResponseDTO(budget));
     }
 
-    /**
-     * 2. Retrieves a single budget by its ID with all category allowances and financial metrics.
-     * GET /api/budgets/{id}
-     */
     @GetMapping("/{id}")
-    public ResponseEntity<BudgetResponseDTO> getBudgetById(@PathVariable("id") Long id) {
-        GroupBudget budget = budgetService.getBudgetById(id);
+    public ResponseEntity<BudgetResponseDTO> getBudgetById(@PathVariable("id") Long id, HttpSession session) {
+        GroupBudget budget = requireBudgetInWorkspace(id, session);
         return ResponseEntity.ok(toBudgetResponseDTO(budget));
     }
 
-    /**
-     * 3. Retrieves all budgets for a group with optional status filtering.
-     * GET /api/budgets?groupId=...&status=...
-     */
     @GetMapping
     public ResponseEntity<List<BudgetSummaryResponseDTO>> getBudgetsByGroupId(
-            @RequestParam("groupId") String groupId,
-            @RequestParam(value = "status", required = false) BudgetStatus status) {
-        if (groupId == null || groupId.trim().isEmpty()) {
+            @RequestParam(value = "groupId", required = false) String groupId,
+            @RequestParam(value = "status", required = false) BudgetStatus status,
+            HttpSession session) {
+        String effectiveGroupId = groupId;
+        if (userAdvice != null && workspaces != null) {
+            String user = requireSessionUser(session, null);
+            BillWorkspace ws = resolveWorkspace(session, user);
+            if (groupId != null && !groupId.isBlank() && !ws.groupId().equalsIgnoreCase(groupId.trim())) {
+                throw new SecurityException("Access denied: requested group does not match your active workspace.");
+            }
+            effectiveGroupId = ws.groupId();
+        }
+        if (effectiveGroupId == null || effectiveGroupId.trim().isEmpty()) {
             throw new IllegalArgumentException("Group ID is required and cannot be blank");
         }
 
         List<GroupBudget> budgets = (status != null)
-                ? budgetService.getBudgetsByGroupIdAndStatus(groupId.trim(), status)
-                : budgetService.getBudgetsByGroupId(groupId.trim());
+                ? budgetService.getBudgetsByGroupIdAndStatus(effectiveGroupId.trim(), status)
+                : budgetService.getBudgetsByGroupId(effectiveGroupId.trim());
 
         List<BudgetSummaryResponseDTO> summaries = budgets.stream()
                 .map(this::toBudgetSummaryResponseDTO)
@@ -103,14 +165,12 @@ public class BudgetApiController {
         return ResponseEntity.ok(summaries);
     }
 
-    /**
-     * 4. Updates basic budget details (name, period dates, total limit).
-     * PUT /api/budgets/{id}
-     */
     @PutMapping("/{id}")
     public ResponseEntity<BudgetResponseDTO> updateBudget(
             @PathVariable("id") Long id,
-            @Valid @RequestBody UpdateBudgetRequest request) {
+            @Valid @RequestBody UpdateBudgetRequest request,
+            HttpSession session) {
+        requireBudgetInWorkspace(id, session);
         GroupBudget updated = budgetService.updateBudget(
                 id,
                 request.getName(),
@@ -121,23 +181,17 @@ public class BudgetApiController {
         return ResponseEntity.ok(toBudgetResponseDTO(updated));
     }
 
-    /**
-     * 5. Transitions a budget to ARCHIVED terminal status.
-     * POST /api/budgets/{id}/archive
-     */
     @PostMapping("/{id}/archive")
-    public ResponseEntity<BudgetResponseDTO> archiveBudget(@PathVariable("id") Long id) {
+    public ResponseEntity<BudgetResponseDTO> archiveBudget(@PathVariable("id") Long id, HttpSession session) {
+        requireBudgetInWorkspace(id, session);
         GroupBudget archived = budgetService.archiveBudget(id);
         return ResponseEntity.ok(toBudgetResponseDTO(archived));
     }
 
-    /**
-     * 6. Retrieves real-time spending summaries and overrun analysis for a budget and its categories.
-     * GET /api/budgets/{id}/spending
-     */
     @GetMapping("/{id}/spending")
-    public ResponseEntity<BudgetSpendingResponseDTO> getBudgetSpending(@PathVariable("id") Long id) {
-        GroupBudget budget = budgetService.getBudgetById(id);
+    public ResponseEntity<BudgetSpendingResponseDTO> getBudgetSpending(@PathVariable("id") Long id,
+                                                                       HttpSession session) {
+        GroupBudget budget = requireBudgetInWorkspace(id, session);
         BigDecimal totalLimit = budget.getTotalLimit();
         BigDecimal totalAllocated = budgetService.calculateTotalAllocatedAmount(id);
         BigDecimal unallocated = budgetService.calculateUnallocatedAmount(id);
@@ -169,14 +223,12 @@ public class BudgetApiController {
     // 2. Category Endpoints
     // ==========================================
 
-    /**
-     * 7. Creates and allocates a new spending category under a budget.
-     * POST /api/budgets/{budgetId}/categories
-     */
     @PostMapping("/{budgetId}/categories")
     public ResponseEntity<CategoryResponseDTO> createCategory(
             @PathVariable("budgetId") Long budgetId,
-            @Valid @RequestBody CreateCategoryRequest request) {
+            @Valid @RequestBody CreateCategoryRequest request,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         BudgetCategory category = budgetService.allocateCategory(
                 budgetId,
                 request.getName(),
@@ -190,32 +242,55 @@ public class BudgetApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    /**
-     * 8. Lists all spending categories allocated under a budget with real-time spent figures.
-     * GET /api/budgets/{budgetId}/categories
-     */
     @GetMapping("/{budgetId}/categories")
     public ResponseEntity<List<CategoryResponseDTO>> getCategoriesByBudgetId(
-            @PathVariable("budgetId") Long budgetId) {
+            @PathVariable("budgetId") Long budgetId,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         List<CategoryResponseDTO> response = budgetExpenseService.getCategorySpendingViews(budgetId);
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * 9. Updates the monetary allocation of an existing spending category.
-     * PUT /api/budgets/{budgetId}/categories/{categoryId}
-     */
     @PutMapping("/{budgetId}/categories/{categoryId}")
     public ResponseEntity<CategoryResponseDTO> updateCategoryAllocation(
             @PathVariable("budgetId") Long budgetId,
             @PathVariable("categoryId") Long categoryId,
-            @Valid @RequestBody UpdateCategoryRequest request) {
+            @Valid @RequestBody UpdateCategoryRequest request,
+            HttpSession session) {
+        requireBudgetInWorkspace(budgetId, session);
         BudgetCategory updated = budgetService.updateCategoryAllocation(
                 budgetId,
                 categoryId,
                 request.getAllocatedAmount()
         );
         return ResponseEntity.ok(toCategoryResponseDTO(updated, budgetId));
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<Map<String, Object>> handleSecurity(SecurityException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "status", 403,
+                "error", "Forbidden",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "status", 400,
+                "error", "Bad Request",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "status", 409,
+                "error", "Conflict",
+                "message", ex.getMessage()
+        ));
     }
 
     // ==========================================

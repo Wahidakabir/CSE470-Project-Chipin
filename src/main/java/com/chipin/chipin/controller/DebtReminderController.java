@@ -4,8 +4,12 @@ import com.chipin.chipin.dto.AssignDebtDueDateRequest;
 import com.chipin.chipin.dto.DebtReminderDTO;
 import com.chipin.chipin.dto.OverdueDashboardDTO;
 import com.chipin.chipin.model.DebtReminder;
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.service.DebtReminderService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -19,6 +23,7 @@ import java.util.List;
 
 /**
  * MVC controller for Feature 14: Smart Debt Reminder and Overdue Management.
+ * Uses authenticated session identity and dynamic active workspace resolution in production.
  */
 @Controller
 @RequestMapping("/reminders")
@@ -28,25 +33,85 @@ public class DebtReminderController {
     private static final List<String> DEMO_MEMBERS = Arrays.asList("Afifa", "Mufliha", "Musarrat", "Sayma");
 
     private final DebtReminderService reminderService;
+    private final BillWorkspaceService workspaces;
+    private final CurrentUserAdvice userAdvice;
+
+    @Autowired
+    public DebtReminderController(DebtReminderService reminderService,
+                                  BillWorkspaceService workspaces,
+                                  CurrentUserAdvice userAdvice) {
+        this.reminderService = reminderService;
+        this.workspaces = workspaces;
+        this.userAdvice = userAdvice;
+    }
 
     public DebtReminderController(DebtReminderService reminderService) {
-        this.reminderService = reminderService;
+        this(reminderService, null, null);
+    }
+
+    private String resolveEffectiveUser(HttpSession session, String paramUser) {
+        if (userAdvice == null) {
+            return (paramUser != null && !paramUser.isBlank()) ? paramUser.trim() : "Mufliha";
+        }
+        String resolved = session != null ? userAdvice.resolveCurrentUser(session) : null;
+        if (resolved == null || resolved.isBlank() || "Guest".equalsIgnoreCase(resolved)) {
+            return null;
+        }
+        return resolved.trim();
+    }
+
+    private boolean isSpoofedUser(HttpSession session, String paramUser) {
+        if (userAdvice == null || paramUser == null || paramUser.isBlank()) {
+            return false;
+        }
+        String effective = resolveEffectiveUser(session, null);
+        if (effective != null && effective.equalsIgnoreCase(paramUser.trim())) {
+            return false;
+        }
+        Object username = session != null ? session.getAttribute(CurrentUserAdvice.SESSION_USERNAME) : null;
+        return username == null || !username.toString().trim().equalsIgnoreCase(paramUser.trim());
+    }
+
+    private BillWorkspace resolveWorkspace(HttpSession session, String effectiveUser) {
+        if (workspaces == null || userAdvice == null) {
+            return new BillWorkspace(DEFAULT_GROUP_ID, DEMO_MEMBERS);
+        }
+        BillWorkspace ws = workspaces.resolve(userAdvice.resolveGroupId(session), effectiveUser);
+        if (ws.groupId().startsWith("grp_") && !ws.hasMember(effectiveUser)) {
+            throw new SecurityException("Access denied: you are not a member of the active group.");
+        }
+        return ws;
+    }
+
+    private void attachLegacyRedirectUser(RedirectAttributes redirectAttributes, String currentUser) {
+        if (userAdvice == null && currentUser != null) {
+            redirectAttributes.addAttribute("currentUser", currentUser);
+        }
     }
 
     @GetMapping
-    public String viewRemindersPage(@RequestParam(defaultValue = "Mufliha") String currentUser,
+    public String viewRemindersPage(@RequestParam(required = false) String currentUser,
                                     @RequestParam(required = false) String recipientFilter,
                                     @RequestParam(required = false) String prefillFrom,
                                     @RequestParam(required = false) String prefillTo,
+                                    HttpSession session,
                                     Model model) {
+        String effectiveUser = resolveEffectiveUser(session, currentUser);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+
         OverdueDashboardDTO dashboard = null;
         List<DebtReminderDTO> history = Collections.emptyList();
+        List<String> members = DEMO_MEMBERS;
         int dueSoonDays = 3;
         int repeatDays = 3;
         int defaultDueDays = 7;
         LocalDate baseDate = LocalDate.now();
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            members = ws.members();
             if (reminderService != null) {
                 try { defaultDueDays = reminderService.getDefaultDueDays(); } catch (Exception ignored) {}
                 try { dueSoonDays = reminderService.getPreDeadlineDays(); } catch (Exception ignored) {}
@@ -55,9 +120,9 @@ public class DebtReminderController {
                     LocalDate d = reminderService.currentLocalDate();
                     if (d != null) baseDate = d;
                 } catch (Exception ignored) {}
-                dashboard = reminderService.getOverdueDashboard(DEFAULT_GROUP_ID, currentUser, null);
+                dashboard = reminderService.getOverdueDashboard(ws.groupId(), effectiveUser, null);
                 List<DebtReminderDTO> fetched = reminderService.getAuthorizedReminderHistory(
-                        DEFAULT_GROUP_ID, currentUser, recipientFilter);
+                        ws.groupId(), effectiveUser, recipientFilter);
                 if (fetched != null) {
                     history = fetched;
                 }
@@ -66,8 +131,8 @@ public class DebtReminderController {
             model.addAttribute("errorMessage", "Could not load reminder details: " + ex.getMessage());
         }
 
-        model.addAttribute("currentUser", currentUser);
-        model.addAttribute("members", DEMO_MEMBERS);
+        model.addAttribute("currentUser", effectiveUser);
+        model.addAttribute("members", members);
         model.addAttribute("recipientFilter", recipientFilter != null ? recipientFilter : "");
         model.addAttribute("dashboard", dashboard);
         model.addAttribute("history", history);
@@ -78,7 +143,7 @@ public class DebtReminderController {
         if (!model.containsAttribute("assignForm")) {
             AssignDebtDueDateRequest form = new AssignDebtDueDateRequest();
             form.setFromUserId(prefillFrom);
-            form.setToUserId(prefillTo != null ? prefillTo : currentUser);
+            form.setToUserId(prefillTo != null ? prefillTo : effectiveUser);
             form.setDueDate(baseDate.plusDays(defaultDueDays));
             model.addAttribute("assignForm", form);
         }
@@ -87,11 +152,20 @@ public class DebtReminderController {
     }
 
     @PostMapping("/due-dates")
-    public String assignDueDate(@RequestParam String currentUser,
+    public String assignDueDate(@RequestParam(required = false) String currentUser,
                                 @Valid @ModelAttribute("assignForm") AssignDebtDueDateRequest form,
                                 BindingResult bindingResult,
+                                HttpSession session,
                                 RedirectAttributes redirectAttributes) {
-        redirectAttributes.addAttribute("currentUser", currentUser);
+        String effectiveUser = resolveEffectiveUser(session, currentUser);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        attachLegacyRedirectUser(redirectAttributes, currentUser);
+        if (isSpoofedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/reminders";
+        }
         if (bindingResult.hasErrors()) {
             String msg = bindingResult.getAllErrors().get(0).getDefaultMessage();
             redirectAttributes.addFlashAttribute("errorMessage", msg);
@@ -100,9 +174,10 @@ public class DebtReminderController {
         }
 
         try {
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
             reminderService.assignDueDate(
-                    DEFAULT_GROUP_ID,
-                    currentUser,
+                    ws.groupId(),
+                    effectiveUser,
                     form.getFromUserId(),
                     form.getToUserId(),
                     form.getDueDate(),
@@ -121,12 +196,22 @@ public class DebtReminderController {
     }
 
     @PostMapping({"/run", "/run-due-check"})
-    public String runReminders(@RequestParam String currentUser,
+    public String runReminders(@RequestParam(required = false) String currentUser,
+                               HttpSession session,
                                RedirectAttributes redirectAttributes) {
-        redirectAttributes.addAttribute("currentUser", currentUser);
+        String effectiveUser = resolveEffectiveUser(session, currentUser);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        attachLegacyRedirectUser(redirectAttributes, currentUser);
+        if (isSpoofedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/reminders";
+        }
         try {
-            reminderService.authorizeGroupMember(DEFAULT_GROUP_ID, currentUser);
-            List<DebtReminder> emitted = reminderService.processReminders(DEFAULT_GROUP_ID, null);
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            reminderService.authorizeGroupMember(ws.groupId(), effectiveUser);
+            List<DebtReminder> emitted = reminderService.processReminders(ws.groupId(), null);
             int created = emitted != null ? emitted.size() : 0;
             redirectAttributes.addFlashAttribute(
                     "successMessage",
@@ -140,11 +225,21 @@ public class DebtReminderController {
 
     @PostMapping("/{id}/acknowledge")
     public String acknowledge(@PathVariable Long id,
-                              @RequestParam String currentUser,
+                              @RequestParam(required = false) String currentUser,
+                              HttpSession session,
                               RedirectAttributes redirectAttributes) {
-        redirectAttributes.addAttribute("currentUser", currentUser);
+        String effectiveUser = resolveEffectiveUser(session, currentUser);
+        if (effectiveUser == null) {
+            return "redirect:/login";
+        }
+        attachLegacyRedirectUser(redirectAttributes, currentUser);
+        if (isSpoofedUser(session, currentUser)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Access denied: cannot act as another user.");
+            return "redirect:/reminders";
+        }
         try {
-            reminderService.acknowledgeReminder(DEFAULT_GROUP_ID, id, currentUser);
+            BillWorkspace ws = resolveWorkspace(session, effectiveUser);
+            reminderService.acknowledgeReminder(ws.groupId(), id, effectiveUser);
             redirectAttributes.addFlashAttribute("successMessage", "Reminder #" + id + " acknowledged.");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());

@@ -41,6 +41,23 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
     private final VerificationAuthorizationService authService;
     private final TransactionTemplate requiresNewTx;
 
+    @Autowired(required = false)
+    private GroupService groupService;
+
+    @Autowired(required = false)
+    private AppGroupRepository appGroupRepository;
+
+    @Autowired(required = false)
+    private AppUserRepository userRepository;
+
+    public void setGroupSupport(GroupService groupService,
+                                AppGroupRepository appGroupRepository,
+                                AppUserRepository userRepository) {
+        this.groupService = groupService;
+        this.appGroupRepository = appGroupRepository;
+        this.userRepository = userRepository;
+    }
+
     private final String defaultGroupId;
     private final List<String> groupMembers;
     private final int defaultDueDays;
@@ -147,7 +164,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             throw new IllegalArgumentException("Note cannot exceed 255 characters.");
         }
 
-        boolean isAdmin = authService != null && authService.isAdmin(actor);
+        boolean isAdmin = isGroupAdmin(cleanGroupId, actor);
         boolean isCreditor = actor.equalsIgnoreCase(cleanTo);
         if (!isCreditor && !isAdmin) {
             throw new SecurityException("Only the creditor (" + cleanTo + ") or a group administrator can manage this due date.");
@@ -155,7 +172,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
 
         debtService.acquireGroupLock(cleanGroupId);
 
-        DebtOverview overview = debtService.getOverview(cleanGroupId, groupMembers);
+        DebtOverview overview = debtService.getOverview(cleanGroupId, resolveMembersForGroup(cleanGroupId));
         PairBalance pairBalance = resolvePairBalance(overview, cleanFrom, cleanTo);
         if (pairBalance.remainingAmount.signum() <= 0) {
             throw new IllegalStateException("No outstanding debt exists between "
@@ -208,7 +225,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
 
         debtService.acquireGroupLock(cleanGroupId);
 
-        DebtOverview overview = debtService.getOverview(cleanGroupId, groupMembers);
+        DebtOverview overview = debtService.getOverview(cleanGroupId, resolveMembersForGroup(cleanGroupId));
         List<InstallmentPlan> activePlans = installmentPlanRepository
                 .findByGroupIdAndStatus(cleanGroupId, InstallmentPlanStatus.ACTIVE);
         Map<String, InstallmentPlan> activePlanByPair = new HashMap<>();
@@ -317,21 +334,42 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
     }
 
     /**
-     * Scheduled/batch entry point across the default group and any groups with tracked due dates.
+     * Scheduled/batch entry point across the default group, all registered app groups,
+     * and any groups with active due dates or active installment plans.
+     * Operates dynamically with no HTTP session dependency.
      */
     @Transactional
     public List<DebtReminder> processAllTrackedGroups(LocalDate today) {
         LocalDate effectiveToday = today != null ? today : currentLocalDate();
         Set<String> groupIds = new LinkedHashSet<>();
         groupIds.add(defaultGroupId);
+        if (appGroupRepository != null) {
+            for (AppGroup g : appGroupRepository.findAll()) {
+                if (g.getWorkspaceKey() != null && !g.getWorkspaceKey().isBlank()) {
+                    groupIds.add(g.getWorkspaceKey().trim());
+                }
+            }
+        }
         for (DebtDueDate d : dueDateRepository.findByStatus(DueDateStatus.ACTIVE)) {
             if (d.getGroupId() != null && !d.getGroupId().isBlank()) {
                 groupIds.add(d.getGroupId().trim());
             }
         }
+        List<InstallmentPlan> activePlans = installmentPlanRepository.findByStatus(InstallmentPlanStatus.ACTIVE);
+        if (activePlans != null) {
+            for (InstallmentPlan p : activePlans) {
+                if (p.getGroupId() != null && !p.getGroupId().isBlank()) {
+                    groupIds.add(p.getGroupId().trim());
+                }
+            }
+        }
         List<DebtReminder> total = new ArrayList<>();
         for (String gid : groupIds) {
-            total.addAll(processReminders(gid, effectiveToday));
+            try {
+                total.addAll(processReminders(gid, effectiveToday));
+            } catch (RuntimeException ex) {
+                log.warn("Debt reminder scan skipped group [{}]: {}", gid, ex.getMessage());
+            }
         }
         return total;
     }
@@ -353,9 +391,9 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
         String cleanGroupId = requireGroupId(groupId);
         String actor = requireGroupAccess(cleanGroupId, actingUserId);
         LocalDate effectiveToday = today != null ? today : currentLocalDate();
-        boolean isAdmin = authService != null && authService.isAdmin(actor);
+        boolean isAdmin = isGroupAdmin(cleanGroupId, actor);
 
-        DebtOverview overview = debtService.getOverview(cleanGroupId, groupMembers);
+        DebtOverview overview = debtService.getOverview(cleanGroupId, resolveMembersForGroup(cleanGroupId));
         List<InstallmentPlan> activePlans = installmentPlanRepository
                 .findByGroupIdAndStatus(cleanGroupId, InstallmentPlanStatus.ACTIVE);
         Map<String, InstallmentPlan> activePlanByPair = new HashMap<>();
@@ -518,7 +556,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
 
         int unreadForUser = reminderRepository
                 .findByGroupIdAndDebtorUserIdAndDeliveryStatusOrderByCreatedAtDescIdDesc(
-                        cleanGroupId, canonicalMemberName(actor), ReminderDeliveryStatus.SENT)
+                        cleanGroupId, canonicalMemberName(cleanGroupId, actor), ReminderDeliveryStatus.SENT)
                 .size();
 
         return new OverdueDashboardDTO(
@@ -546,7 +584,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
                                                               String recipientFilter) {
         String cleanGroupId = requireGroupId(groupId);
         String actor = requireGroupAccess(cleanGroupId, actingUserId);
-        boolean isAdmin = authService != null && authService.isAdmin(actor);
+        boolean isAdmin = isGroupAdmin(cleanGroupId, actor);
 
         if (recipientFilter != null && !recipientFilter.isBlank()) {
             String target = recipientFilter.trim();
@@ -554,7 +592,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
                 throw new SecurityException("Access denied: you can only filter reminder history for your own account.");
             }
             return reminderRepository.findByGroupIdAndDebtorUserIdOrderByCreatedAtDescIdDesc(
-                            cleanGroupId, canonicalMemberName(target))
+                            cleanGroupId, canonicalMemberName(cleanGroupId, target))
                     .stream()
                     .map(r -> DebtReminderDTO.fromEntity(r, actor))
                     .toList();
@@ -617,7 +655,7 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             return;
         }
 
-        DebtOverview overview = debtService.getOverview(cleanGroupId, groupMembers);
+        DebtOverview overview = debtService.getOverview(cleanGroupId, resolveMembersForGroup(cleanGroupId));
         BigDecimal remaining = resolvePairBalance(overview, verification.getFromUserId(), verification.getToUserId()).remainingAmount;
         if (remaining.signum() <= 0) {
             dueDateRepository.findByActivePairKey(pairKey).ifPresent(dueDate -> {
@@ -908,9 +946,53 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
         return new PairBalance(canonicalFrom, canonicalTo, remaining);
     }
 
-    private String canonicalMemberName(String user) {
+    private List<String> resolveMembersForGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            return List.of();
+        }
+        String clean = groupId.trim();
+        if (clean.equalsIgnoreCase(defaultGroupId)) {
+            return groupMembers;
+        }
+        if (clean.startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(clean)
+                    .map(group -> groupService.getMembers(group.getId()).stream()
+                            .map(AppGroupMember::getMemberDisplayName)
+                            .toList())
+                    .orElse(List.of());
+        }
+        return List.of();
+    }
+
+    private boolean isGroupAdmin(String groupId, String actor) {
+        if (actor == null || actor.isBlank()) {
+            return false;
+        }
+        if (groupId.equalsIgnoreCase(defaultGroupId)) {
+            return authService != null && authService.isAdmin(actor);
+        }
+        if (groupId.startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(groupId)
+                    .map(group -> {
+                        String ownerUsername = group.getOwnerUsername();
+                        if (ownerUsername == null) {
+                            return false;
+                        }
+                        if (actor.equalsIgnoreCase(ownerUsername)) {
+                            return true;
+                        }
+                        return groupService.getMembers(group.getId()).stream()
+                                .anyMatch(m -> ownerUsername.equalsIgnoreCase(m.getMemberUsername())
+                                        && actor.equalsIgnoreCase(m.getMemberDisplayName()));
+                    })
+                    .orElse(false);
+        }
+        return false;
+    }
+
+    private String canonicalMemberName(String groupId, String user) {
         String trimmed = user.trim();
-        for (String member : groupMembers) {
+        for (String member : resolveMembersForGroup(groupId)) {
             if (member.equalsIgnoreCase(trimmed)) {
                 return member;
             }
@@ -923,25 +1005,51 @@ public class DebtReminderService implements PaymentVerificationLifecycleListener
             throw new SecurityException("Access denied: authenticated user is required.");
         }
         String user = actingUserId.trim();
-        if (!groupId.equalsIgnoreCase(defaultGroupId)) {
-            throw new SecurityException("Access denied: user '" + user + "' is not authorized for group " + groupId + ".");
-        }
-        if (authService != null && authService.isAdmin(user)) {
-            return canonicalMemberName(user);
-        }
-        boolean inGroup = groupMembers.stream().anyMatch(m -> m.equalsIgnoreCase(user));
-        if (inGroup) {
-            return canonicalMemberName(user);
-        }
-        DebtOverview overview = debtService.getOverview(groupId, groupMembers);
-        if (overview != null && overview.getBalances() != null) {
-            for (MemberBalance b : overview.getBalances()) {
-                if (b.getUserId().equalsIgnoreCase(user)) {
-                    return b.getUserId();
+        if (groupId.equalsIgnoreCase(defaultGroupId)) {
+            if (authService != null && authService.isAdmin(user)) {
+                return canonicalMemberName(groupId, user);
+            }
+            boolean inGroup = groupMembers.stream().anyMatch(m -> m.equalsIgnoreCase(user));
+            if (inGroup) {
+                return canonicalMemberName(groupId, user);
+            }
+            DebtOverview overview = debtService.getOverview(groupId, groupMembers);
+            if (overview != null && overview.getBalances() != null) {
+                for (MemberBalance b : overview.getBalances()) {
+                    if (b.getUserId().equalsIgnoreCase(user)) {
+                        return b.getUserId();
+                    }
                 }
             }
+            throw new SecurityException("Access denied: user '" + user + "' is not a member of group " + groupId + ".");
         }
-        throw new SecurityException("Access denied: user '" + user + "' is not a member of group " + groupId + ".");
+        if (groupId.startsWith("grp_")) {
+            if (groupService == null) {
+                throw new SecurityException("Access denied: group membership service unavailable for group " + groupId + ".");
+            }
+            AppGroup group = groupService.findByWorkspaceKey(groupId)
+                    .orElseThrow(() -> new SecurityException("Access denied: group " + groupId + " does not exist."));
+            List<AppGroupMember> members = groupService.getMembers(group.getId());
+            for (AppGroupMember m : members) {
+                if (user.equalsIgnoreCase(m.getMemberDisplayName()) || user.equalsIgnoreCase(m.getMemberUsername())) {
+                    return m.getMemberDisplayName();
+                }
+            }
+            throw new SecurityException("Access denied: user '" + user + "' is not a member of group " + groupId + ".");
+        }
+        if (groupId.startsWith("personal_")) {
+            if (groupId.equalsIgnoreCase("personal_" + user.toLowerCase(Locale.ROOT))) {
+                return user;
+            }
+            if (userRepository != null) {
+                Optional<AppUser> appUser = userRepository.findByDisplayNameIgnoreCase(user);
+                if (appUser.isPresent() && groupId.equalsIgnoreCase("personal_" + appUser.get().getUsername())) {
+                    return user;
+                }
+            }
+            throw new SecurityException("Access denied: user '" + user + "' is not authorized for personal workspace " + groupId + ".");
+        }
+        throw new SecurityException("Access denied: user '" + user + "' is not authorized for group " + groupId + ".");
     }
 
     private String requireGroupId(String groupId) {

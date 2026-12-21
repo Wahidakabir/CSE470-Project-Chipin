@@ -8,6 +8,7 @@ import com.chipin.chipin.model.*;
 import com.chipin.chipin.repository.InstallmentPlanRepository;
 import com.chipin.chipin.repository.InstallmentScheduleItemRepository;
 import com.chipin.chipin.repository.PaymentVerificationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,17 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
     private final VerificationAuthorizationService authService;
     private final TrustService trustService;
     private final AccountStatusService accountStatus;
+
+    @Autowired(required = false)
+    private GroupService groupService;
+
+    @Autowired(required = false)
+    private com.chipin.chipin.repository.AppUserRepository userRepository;
+
+    public void setGroupSupport(GroupService groupService, com.chipin.chipin.repository.AppUserRepository userRepository) {
+        this.groupService = groupService;
+        this.userRepository = userRepository;
+    }
 
     
     public InstallmentPlanService(InstallmentPlanRepository planRepository,
@@ -315,6 +327,7 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
             throw new IllegalStateException("This debt is already fully settled in the ledger.");
         }
 
+        BigDecimal expectedScheduled = item.getScheduledAmount().min(authoritativeDebt).setScale(2, RoundingMode.HALF_UP);
         BigDecimal payAmount;
         if (requestedAmount != null) {
             if (requestedAmount.signum() <= 0) {
@@ -325,8 +338,22 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
                 throw new IllegalArgumentException("Payment amount (৳" + payAmount
                         + ") exceeds current outstanding debt (৳" + authoritativeDebt + ").");
             }
+            boolean isScheduledPayment = payAmount.compareTo(expectedScheduled) == 0;
+            boolean isFullEarlyRepayment = payAmount.compareTo(authoritativeDebt) == 0;
+            if (!isScheduledPayment && !isFullEarlyRepayment) {
+                if (payAmount.compareTo(expectedScheduled) < 0) {
+                    throw new IllegalArgumentException("Unsupported partial payment (৳" + payAmount
+                            + ") for installment #" + item.getInstallmentNumber()
+                            + ". Pay the scheduled installment amount (৳" + expectedScheduled
+                            + ") or the full remaining balance (৳" + authoritativeDebt + ") for early repayment.");
+                }
+                throw new IllegalArgumentException("Unsupported payment amount (৳" + payAmount
+                        + ") for installment #" + item.getInstallmentNumber()
+                        + ". Pay either the scheduled installment amount (৳" + expectedScheduled
+                        + ") or the full remaining balance (৳" + authoritativeDebt + ") for early repayment.");
+            }
         } else {
-            payAmount = item.getScheduledAmount().min(authoritativeDebt);
+            payAmount = expectedScheduled;
         }
 
         String effectiveNotes = (notes != null && !notes.isBlank())
@@ -464,8 +491,18 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
                         + plan.getStatus() + ".");
             }
 
+            BigDecimal paidAmount = verification.getAmount().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal remainingAfter = resolveOutstandingDebt(plan.getGroupId(), plan.getFromUserId(), plan.getToUserId());
+            BigDecimal remainingBefore = remainingAfter.add(paidAmount).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal expectedForItem = item.getScheduledAmount().min(remainingBefore).setScale(2, RoundingMode.HALF_UP);
+            if (paidAmount.compareTo(expectedForItem) < 0) {
+                throw new IllegalStateException("Cannot mark installment #" + item.getInstallmentNumber()
+                        + " as PAID: verified payment (৳" + paidAmount
+                        + ") is less than the required scheduled amount (৳" + expectedForItem + ").");
+            }
+
             item.setStatus(InstallmentItemStatus.PAID);
-            item.setPaidAmount(verification.getAmount().setScale(2, RoundingMode.HALF_UP));
+            item.setPaidAmount(paidAmount);
             item.setLinkedVerificationId(verification.getId());
             item.setSettledVerificationId(verification.getId());
             item.setLinkedSettlementId(settlementId);
@@ -685,24 +722,71 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
         }
     }
 
+    private List<String> resolveMembers(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            return List.of();
+        }
+        String clean = groupId.trim();
+        if (clean.equalsIgnoreCase(BillWorkspace.DEMO_GROUP_ID)) {
+            return DEMO_MEMBERS;
+        }
+        if (clean.startsWith("grp_") && groupService != null) {
+            return groupService.findByWorkspaceKey(clean)
+                    .map(group -> groupService.getMembers(group.getId()).stream()
+                            .map(AppGroupMember::getMemberDisplayName)
+                            .toList())
+                    .orElse(List.of());
+        }
+        return List.of();
+    }
+
     private void requireGroupAccess(String groupId, String actingUserId) {
         if (actingUserId == null || actingUserId.isBlank()) {
             throw new SecurityException("Access denied: anonymous users cannot access installment plans.");
         }
         String user = actingUserId.trim();
-        if (authService != null && authService.isAdmin(user)) {
-            return;
-        }
-        boolean inDemoMembers = DEMO_MEMBERS.stream().anyMatch(m -> m.equalsIgnoreCase(user));
-        if (inDemoMembers) {
-            return;
-        }
-        DebtOverview overview = debtService.getOverview(groupId, DEMO_MEMBERS);
-        if (overview != null && overview.getBalances() != null) {
-            boolean inLedger = overview.getBalances().stream().anyMatch(b -> b.getUserId().equalsIgnoreCase(user));
-            if (inLedger) {
+        if (groupId.equalsIgnoreCase(BillWorkspace.DEMO_GROUP_ID)) {
+            if (authService != null && authService.isAdmin(user)) {
                 return;
             }
+            boolean inDemoMembers = DEMO_MEMBERS.stream().anyMatch(m -> m.equalsIgnoreCase(user));
+            if (inDemoMembers) {
+                return;
+            }
+            DebtOverview overview = debtService.getOverview(groupId, DEMO_MEMBERS);
+            if (overview != null && overview.getBalances() != null) {
+                boolean inLedger = overview.getBalances().stream().anyMatch(b -> b.getUserId().equalsIgnoreCase(user));
+                if (inLedger) {
+                    return;
+                }
+            }
+            throw new SecurityException("Access denied: user '" + user + "' is not an authorized member of group " + groupId + ".");
+        }
+        if (groupId.startsWith("grp_")) {
+            if (groupService == null) {
+                throw new SecurityException("Access denied: group membership service unavailable for group " + groupId + ".");
+            }
+            AppGroup group = groupService.findByWorkspaceKey(groupId)
+                    .orElseThrow(() -> new SecurityException("Access denied: group " + groupId + " does not exist."));
+            List<AppGroupMember> members = groupService.getMembers(group.getId());
+            boolean isMember = members.stream().anyMatch(m ->
+                    user.equalsIgnoreCase(m.getMemberDisplayName()) || user.equalsIgnoreCase(m.getMemberUsername()));
+            if (isMember) {
+                return;
+            }
+            throw new SecurityException("Access denied: user '" + user + "' is not an authorized member of group " + groupId + ".");
+        }
+        if (groupId.startsWith("personal_")) {
+            if (groupId.equalsIgnoreCase("personal_" + user.toLowerCase(Locale.ROOT))) {
+                return;
+            }
+            if (userRepository != null) {
+                Optional<AppUser> appUser = userRepository.findByDisplayNameIgnoreCase(user);
+                if (appUser.isPresent() && groupId.equalsIgnoreCase("personal_" + appUser.get().getUsername())) {
+                    return;
+                }
+            }
+            throw new SecurityException("Access denied: user '" + user + "' is not authorized for workspace " + groupId + ".");
         }
         throw new SecurityException("Access denied: user '" + user + "' is not an authorized member of group " + groupId + ".");
     }
@@ -722,7 +806,7 @@ public class InstallmentPlanService implements PaymentVerificationLifecycleListe
     }
 
     private DebtRelationship resolveDebtRelationship(String groupId, String fromUserId, String toUserId) {
-        DebtOverview overview = debtService.getOverview(groupId, DEMO_MEMBERS);
+        DebtOverview overview = debtService.getOverview(groupId, resolveMembers(groupId));
         BigDecimal owes = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal isOwed = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         String canonicalDebtor = fromUserId.trim();
