@@ -62,10 +62,15 @@ public class AuthController {
     @PostMapping("/register")
     public String doRegister(@RequestParam String gmail,
                              @RequestParam String password,
+                             @RequestParam String confirmPassword,
                              @RequestParam(required = false) String displayName,
                              @RequestParam(required = false) String groupName,
                              HttpSession session,
                              RedirectAttributes ra) {
+        if (!password.equals(confirmPassword)) {
+            ra.addFlashAttribute("errorMessage", "The two passwords do not match.");
+            return "redirect:/register";
+        }
         try {
             AppUser created = authService.registerWithGmail(gmail, password, displayName, groupName);
             storeSession(session, created);

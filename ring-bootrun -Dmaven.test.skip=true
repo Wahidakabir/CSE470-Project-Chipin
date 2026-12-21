@@ -1,0 +1,21 @@
+warning: in the working copy of 'src/main/java/com/chipin/chipin/controller/AuthController.java', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/main/java/com/chipin/chipin/controller/AuthController.java b/src/main/java/com/chipin/chipin/controller/AuthController.java[m
+[1mindex 922613c..f478a62 100644[m
+[1m--- a/src/main/java/com/chipin/chipin/controller/AuthController.java[m
+[1m+++ b/src/main/java/com/chipin/chipin/controller/AuthController.java[m
+[36m@@ -62,10 +62,15 @@[m [mpublic class AuthController {[m
+     @PostMapping("/register")[m
+     public String doRegister(@RequestParam String gmail,[m
+                              @RequestParam String password,[m
+[32m+[m[32m                             @RequestParam String confirmPassword,[m
+                              @RequestParam(required = false) String displayName,[m
+                              @RequestParam(required = false) String groupName,[m
+                              HttpSession session,[m
+                              RedirectAttributes ra) {[m
+[32m+[m[32m        if (!password.equals(confirmPassword)) {[m
+[32m+[m[32m            ra.addFlashAttribute("errorMessage", "The two passwords do not match.");[m
+[32m+[m[32m            return "redirect:/register";[m
+[32m+[m[32m        }[m
+         try {[m
+             AppUser created = authService.registerWithGmail(gmail, password, displayName, groupName);[m
+             storeSession(session, created);[m

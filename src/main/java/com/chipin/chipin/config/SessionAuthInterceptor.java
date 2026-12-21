@@ -16,6 +16,8 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
         if (path == null
                 || path.equals("/login")
                 || path.equals("/register")
+                || path.equals("/forgot-password")
+                || path.equals("/reset-password")
                 || path.equals("/logout")
                 || path.equals("/error")
                 || path.startsWith("/css/")

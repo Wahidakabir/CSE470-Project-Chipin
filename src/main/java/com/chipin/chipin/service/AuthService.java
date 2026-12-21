@@ -101,6 +101,19 @@ public class AuthService {
         return verifyPassword(rawPassword, user.getPasswordHash()) ? Optional.of(user) : Optional.empty();
     }
 
+    // Used by "Forgot password", after the emailed code has been checked.
+    @Transactional
+    public void changePassword(String gmail, String newPassword) {
+        String problem = PasswordPolicy.message(newPassword);
+        if (problem != null) {
+            throw new IllegalArgumentException(problem);
+        }
+        AppUser user = userRepository.findByGmailIgnoreCase(gmail)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        user.setPasswordHash(hashPassword(newPassword));
+        userRepository.save(user);
+    }
+
     private String hashPassword(String rawPassword) {
         byte[] salt = new byte[16];
         secureRandom.nextBytes(salt);

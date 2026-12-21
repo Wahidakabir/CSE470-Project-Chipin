@@ -70,6 +70,15 @@
                 </ul>
             </div>
             <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input id="confirmPassword" type="password" name="confirmPassword"
+                       placeholder="Type the password again" autocomplete="new-password" required/>
+                <label style="display:flex; align-items:center; gap:8px; margin-top:8px; cursor:pointer;">
+                    <input type="checkbox" id="showPassword" style="width:auto; margin:0;"/>
+                    Show password
+                </label>
+            </div>
+            <div class="form-group">
                 <label for="displayName">Your Name (optional)</label>
                 <input id="displayName" type="text" name="displayName" placeholder="e.g. Saba"/>
             </div>
@@ -106,8 +115,20 @@
             });
             input.setCustomValidity(all && !/\s/.test(v) ? '' : 'Please meet all the password rules.');
         }
+        var confirmInput = document.getElementById('confirmPassword');
+        function checkMatch() {
+            confirmInput.setCustomValidity(confirmInput.value === input.value ? '' : 'The two passwords do not match.');
+        }
         input.addEventListener('input', update);
+        input.addEventListener('input', checkMatch);
+        confirmInput.addEventListener('input', checkMatch);
+        document.getElementById('showPassword').addEventListener('change', function () {
+            var type = this.checked ? 'text' : 'password';
+            input.type = type;
+            confirmInput.type = type;
+        });
         update();
+        checkMatch();
     })();
 </script>
 </body>
