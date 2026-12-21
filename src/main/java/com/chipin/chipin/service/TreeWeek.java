@@ -2,7 +2,6 @@ package com.chipin.chipin.service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
@@ -14,9 +13,10 @@ public final class TreeWeek {
 
     private TreeWeek() {}
 
-   
+    // The Monday that starts the week containing the given moment (Dhaka time).
     public static LocalDate weekStartFor(ZonedDateTime moment) {
-        return moment.withZoneSameInstant(ZONE).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return moment.withZoneSameInstant(ZONE).toLocalDate()
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     public static LocalDate currentWeekStart() {
