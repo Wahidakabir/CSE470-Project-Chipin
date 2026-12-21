@@ -2,13 +2,14 @@ package com.chipin.chipin.controller;
 
 import com.chipin.chipin.service.AccountStatusService;
 import com.chipin.chipin.service.AnomalyService;
+import com.chipin.chipin.service.MemberDirectory;
+
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.Arrays;
 import java.util.List;
 
 // Feature 18: admin review page. Decisions are made by services. The actor is always the logged-in user.
@@ -16,28 +17,30 @@ import java.util.List;
 @RequestMapping("/anomalies")
 public class AnomalyController {
 
-    private static final List<String> DEMO_MEMBERS = Arrays.asList("Afifa", "Mufliha", "Musarrat", "Sayma");
-
     private final AnomalyService anomalies;
     private final AccountStatusService accounts;
     private final CurrentUserAdvice userAdvice;
+    private final MemberDirectory directory;
 
-    public AnomalyController(AnomalyService anomalies, AccountStatusService accounts, CurrentUserAdvice userAdvice) {
+    public AnomalyController(AnomalyService anomalies, AccountStatusService accounts,
+                             CurrentUserAdvice userAdvice, MemberDirectory directory) {
         this.anomalies = anomalies;
         this.accounts = accounts;
         this.userAdvice = userAdvice;
+        this.directory = directory;
     }
 
     @GetMapping
     public String page(HttpSession session, Model model) {
         String me = userAdvice.resolveCurrentUser(session);
+        List<String> members = directory.membersOf(userAdvice.resolveGroupId(session), me);
         model.addAttribute("openFlags", anomalies.openFlags());
         model.addAttribute("dismissedCounts", anomalies.dismissedCountsByRule());
-        model.addAttribute("statuses", accounts.statusTable(DEMO_MEMBERS));
+        model.addAttribute("statuses", accounts.statusTable(members));
         model.addAttribute("pendingBans", accounts.pendingBanRequests());
         model.addAttribute("isAdmin", anomalies.isAdmin(me));
         model.addAttribute("currentUser", me);
-        model.addAttribute("members", DEMO_MEMBERS);
+        model.addAttribute("members", members);
         return "anomalies";
     }
 

@@ -139,6 +139,7 @@ public class TrustService {
 
     @Transactional(readOnly = true)
     public TrustView buildView(String userId) {
+        
         requireKnown(userId);
         int score = scoreOf(userId);
         TrustLevel level = policy.levelFor(score);
@@ -160,6 +161,15 @@ public class TrustService {
                 nextLevelText(score, level), isLedgerIntact(userId), rows,
                 groupOverview(userId, knownMembers.stream().sorted().toList()));
     }
+
+    @Transactional(readOnly = true)
+    public TrustView buildView(String userId, List<String> members) {
+        TrustView base = buildView(userId);
+        return new TrustView(base.getUserId(), base.getScore(), base.getLevelName(), base.getLevelKey(),
+                base.getNextLevelText(), base.isLedgerIntact(), base.getEvents(),
+                groupOverview(userId, members));
+    }
+    
     // Everyone's score and level. This is the only trust data shown to every member.
     @Transactional(readOnly = true)
     public List<TrustView.MemberRow> groupOverview(String viewerId, List<String> members) {
