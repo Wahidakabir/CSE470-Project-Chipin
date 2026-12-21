@@ -1,5 +1,8 @@
 package com.chipin.chipin.controller;
 
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
+import jakarta.servlet.http.HttpSession;
 import com.chipin.chipin.model.ExpenseProposal;
 import com.chipin.chipin.service.VotingService;
 import jakarta.validation.Valid;
@@ -15,35 +18,44 @@ import java.util.List;
 @RequestMapping("/voting")
 public class VotingController {
 
-    private static final String GROUP_ID = "group-1";
-    private static final List<String> MEMBERS = List.of("Mufliha", "Afifa", "Sayma", "Wahida");
-
     private final VotingService votingService;
+    private final BillWorkspaceService workspaces;
+    private final CurrentUserAdvice userAdvice;
 
-    public VotingController(VotingService votingService) {
+    public VotingController(VotingService votingService,
+                            BillWorkspaceService workspaces,
+                            CurrentUserAdvice userAdvice) {
         this.votingService = votingService;
+        this.workspaces = workspaces;
+        this.userAdvice = userAdvice;
+    }
+
+    private BillWorkspace workspace(HttpSession session) {
+        return workspaces.resolve(userAdvice.resolveGroupId(session), userAdvice.resolveCurrentUser(session));
     }
 
     @GetMapping
-    public String showPage(@RequestParam(defaultValue = "Mufliha") String currentUser, Model model) {
+    public String showPage(HttpSession session, Model model) {
         ExpenseProposal blank = new ExpenseProposal();
         blank.setApprovalRule("MAJORITY");
-        fillModel(model, currentUser, blank);
+        fillModel(model, session, blank);
         return "voting";
     }
 
     @PostMapping("/create")
-    public String create(@RequestParam String currentUser,
+    public String create(HttpSession session,
                          @Valid @ModelAttribute("newProposal") ExpenseProposal newProposal,
                          BindingResult result,
                          Model model,
                          RedirectAttributes redirect) {
         if (result.hasErrors()) {
-            fillModel(model, currentUser, newProposal);
+            fillModel(model, session, newProposal);
             return "voting";
         }
         try {
-            ExpenseProposal saved = votingService.createProposal(newProposal, GROUP_ID, currentUser, MEMBERS);
+            BillWorkspace ws = workspace(session);
+            String actor = ws.requireMember(userAdvice.resolveCurrentUser(session));
+            ExpenseProposal saved = votingService.createProposal(newProposal, ws.groupId(), actor, ws.members());
             if ("APPROVED".equals(saved.getStatus())) {
                 redirect.addFlashAttribute("successMessage",
                         "Under ৳" + (int) votingService.getSpendingApprovalLimit()
@@ -55,17 +67,18 @@ public class VotingController {
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorMessage", e.getMessage());
         }
-        redirect.addAttribute("currentUser", currentUser);
         return "redirect:/voting";
     }
 
     @PostMapping("/{id}/vote")
     public String vote(@PathVariable Long id,
-                       @RequestParam String currentUser,
+                       HttpSession session,
                        @RequestParam String choice,
                        RedirectAttributes redirect) {
         try {
-            ExpenseProposal p = votingService.castVote(id, currentUser, choice, MEMBERS);
+            BillWorkspace ws = workspace(session);
+            String actor = ws.requireMember(userAdvice.resolveCurrentUser(session));
+            ExpenseProposal p = votingService.castVote(id, ws.groupId(), actor, choice, ws.members());
             String msg = switch (p.getStatus()) {
                 case "APPROVED" -> "Approved! The expense was added to the group ledger.";
                 case "REJECTED" -> "The proposal was rejected.";
@@ -75,14 +88,14 @@ public class VotingController {
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorMessage", e.getMessage());
         }
-        redirect.addAttribute("currentUser", currentUser);
         return "redirect:/voting";
     }
 
-    private void fillModel(Model model, String currentUser, ExpenseProposal newProposal) {
-        model.addAttribute("currentUser", currentUser);
-        model.addAttribute("members", MEMBERS);
-        model.addAttribute("proposals", votingService.getGroupProposals(GROUP_ID));
+    private void fillModel(Model model, HttpSession session, ExpenseProposal newProposal) {
+        BillWorkspace ws = workspace(session);
+        model.addAttribute("currentUser", userAdvice.resolveCurrentUser(session));
+        model.addAttribute("members", ws.members());
+        model.addAttribute("proposals", votingService.getGroupProposals(ws.groupId()));
         model.addAttribute("approvalLimit", votingService.getSpendingApprovalLimit());
         model.addAttribute("newProposal", newProposal);
     }

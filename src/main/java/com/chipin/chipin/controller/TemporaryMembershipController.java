@@ -1,5 +1,7 @@
 package com.chipin.chipin.controller;
 
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.model.TemporaryMembership;
 import com.chipin.chipin.service.TemporaryMembershipService;
 import jakarta.servlet.http.HttpSession;
@@ -20,18 +22,32 @@ public class TemporaryMembershipController {
     private final TemporaryMembershipService service;
     private final CurrentUserAdvice userAdvice;
 
-    public TemporaryMembershipController(TemporaryMembershipService service, CurrentUserAdvice userAdvice) {
+    private final BillWorkspaceService workspaces;
+
+    public TemporaryMembershipController(TemporaryMembershipService service, CurrentUserAdvice userAdvice,
+                 BillWorkspaceService workspaces) {
+        this.workspaces = workspaces;
         this.service = service;
         this.userAdvice = userAdvice;
+    }
+
+    private BillWorkspace workspace(HttpSession session) {
+        return workspaces.resolve(userAdvice.resolveGroupId(session), userAdvice.resolveCurrentUser(session));
+    }
+
+    // Throws unless the signed-in user belongs to the active group.
+    private String actor(HttpSession session) {
+        return workspace(session).requireMember(userAdvice.resolveCurrentUser(session));
     }
 
     @GetMapping
     public String viewPage(HttpSession session, Model model) {
         String currentUser = userAdvice.resolveCurrentUser(session);
-        String workspaceId = userAdvice.resolveGroupId(session);
+        BillWorkspace ws = workspace(session);
+        String workspaceId = ws.groupId();
         List<TemporaryMembership> memberships = service.getMemberships(workspaceId);
         model.addAttribute("currentUser", currentUser);
-        model.addAttribute("members", List.of(currentUser));
+        model.addAttribute("members", ws.members());
         model.addAttribute("memberships", memberships);
         model.addAttribute("today", LocalDate.now());
         return "temp-members";
@@ -46,7 +62,8 @@ public class TemporaryMembershipController {
                             @RequestParam(defaultValue = "0.00") BigDecimal finalBalance,
                             RedirectAttributes ra) {
         try {
-            service.addTemporaryMember(userAdvice.resolveGroupId(session), memberName, eventLabel, startDate, endDate, finalBalance);
+            actor(session);
+            service.addTemporaryMember(workspace(session).groupId(), memberName, eventLabel, startDate, endDate, finalBalance);
             ra.addFlashAttribute("successMessage", "Temporary member '" + memberName + "' added.");
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
@@ -58,9 +75,11 @@ public class TemporaryMembershipController {
     public String settleAndArchive(@PathVariable Long id,
                                    @RequestParam(required = false) BigDecimal finalBalance,
                                    @RequestParam(defaultValue = "true") boolean archiveNow,
+                                   HttpSession session,
                                    RedirectAttributes ra) {
         try {
-            service.updateBalanceAndArchive(id, finalBalance, archiveNow);
+            actor(session);
+            service.updateBalanceAndArchive(id, workspace(session).groupId(), finalBalance, archiveNow);
             ra.addFlashAttribute("successMessage", archiveNow ? "Membership settled and archived." : "Final balance updated.");
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());

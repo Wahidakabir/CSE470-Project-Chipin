@@ -7,6 +7,13 @@
     <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
     <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
     <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+    <style>
+        .chat-log { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+        .bubble { max-width: 75%; align-self: flex-start; padding: 8px 12px; border-radius: 14px; background: rgba(128,128,160,0.15); }
+        .bubble.mine { align-self: flex-end; background: rgba(61,90,230,0.22); }
+        .bubble small { display: block; opacity: 0.7; }
+        .offer-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 2px solid #4f46e5; border-radius: 12px; }
+    </style>
 </head>
 <body>
 <div class="app-shell">
@@ -22,88 +29,119 @@
         <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
 
         <section class="card">
-            <h2>Start Dispute Negotiation</h2>
-            <form th:action="@{/negotiations/create}" method="post" class="form-grid">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                <div class="form-group">
-                    <label for="expenseTitle">Expense / Transaction</label>
-                    <input id="expenseTitle" type="text" name="expenseTitle" placeholder="e.g. Dinner bill #14 — Seafood Platter" required/>
+            <h2>Dispute your share</h2>
+            <p th:if="${#lists.isEmpty(expenses)}" class="hint">
+                You have no shared expense to dispute here. Switch to a group where someone else paid for you.
+            </p>
+            <form th:unless="${#lists.isEmpty(expenses)}" th:action="@{/negotiations/create}" method="post" class="form-grid">
+                <div class="form-group span-2">
+                    <label for="expenseId">Expense</label>
+                    <select id="expenseId" name="expenseId" required>
+                        <option value="">Choose an expense</option>
+                        <option th:each="e : ${expenses}" th:value="${e.id}"
+                                th:attr="data-total=${e.total}, data-share=${e.myShare}, data-max=${e.maxShare}"
+                                th:text="${e.title} + ' (paid by ' + ${e.payer} + ')'">Dinner</option>
+                    </select>
                 </div>
                 <div class="form-group">
-                    <label for="disputedAmount">Total Expense Amount (৳)</label>
-                    <input id="disputedAmount" type="number" step="0.01" min="0.01" name="disputedAmount" required/>
+                    <label for="total">Total (৳)</label>
+                    <input id="total" type="text" readonly/>
                 </div>
                 <div class="form-group">
-                    <label for="proposedShare">Proposed Share (৳)</label>
-                    <input id="proposedShare" type="number" step="0.01" min="0.00" name="proposedShare" required/>
+                    <label for="myShare">Your share now (৳)</label>
+                    <input id="myShare" type="text" readonly/>
                 </div>
                 <div class="form-group">
-                    <label for="receiptRef">Receipt / Proof Reference</label>
-                    <input id="receiptRef" type="text" name="receiptRef" placeholder="e.g. Receipt #102 / photo note"/>
+                    <label for="proposedShare">Share you propose (৳)</label>
+                    <input id="proposedShare" type="number" step="0.01" min="0" name="proposedShare" required/>
+                </div>
+                <div class="form-group">
+                    <label for="receiptRef">Receipt / proof reference</label>
+                    <input id="receiptRef" type="text" name="receiptRef" maxlength="160"/>
                 </div>
                 <div class="form-group span-2">
-                    <label for="openingNote">Opening Message</label>
-                    <input id="openingNote" type="text" name="openingNote" placeholder="Explain why you propose a different split..."/>
+                    <label for="openingNote">Message</label>
+                    <input id="openingNote" type="text" name="openingNote" maxlength="600" placeholder="Why should your share change?"/>
                 </div>
                 <div class="form-group btn-col">
-                    <button type="submit" class="btn btn-primary">Open Negotiation</button>
+                    <button type="submit" class="btn btn-primary">Open negotiation</button>
                 </div>
             </form>
         </section>
 
         <div th:if="${threads.isEmpty()}" class="card empty-state">
-            <p>No expense negotiations open yet.</p>
+            <p>No negotiations yet.</p>
         </div>
 
-        <section th:each="t : ${threads}" class="card">
+        <section th:each="t : ${threads}" class="card"
+                 th:with="involved=${#strings.equalsIgnoreCase(currentUser, t.debtorName) or #strings.equalsIgnoreCase(currentUser, t.payerName)},
+                          myOffer=${#strings.equalsIgnoreCase(currentUser, t.lastOfferBy)}">
             <div class="card-title-bar">
                 <div>
                     <h2 th:text="${t.expenseTitle}">Expense</h2>
                     <p class="meta">
                         Started by <strong th:text="${t.createdBy}">Member</strong>
-                        · Total: <strong>৳<span th:text="${t.disputedAmount}">0.00</span></strong>
-                        · Current Proposed Share: <strong>৳<span th:text="${t.proposedShare}">0.00</span></strong>
-                        <span th:if="${t.receiptRef != null and !#strings.isEmpty(t.receiptRef)}"> · Proof: <span th:text="${t.receiptRef}"></span></span>
+                        · Total: ৳<span th:text="${t.disputedAmount}">0.00</span>
+                        <span th:if="${!#strings.isEmpty(t.receiptRef)}"> · Proof: <span th:text="${t.receiptRef}"></span></span>
                     </p>
                 </div>
                 <span class="badge" th:text="${t.status}">OPEN</span>
             </div>
 
             <div class="chat-log">
-                <div th:each="msg : ${t.messages}" class="chat-msg">
-                    <strong th:text="${msg.sender}">User</strong>:
+                <div th:each="msg : ${t.messages}" class="bubble"
+                     th:classappend="${#strings.equalsIgnoreCase(currentUser, msg.sender)} ? 'mine'">
+                    <small th:text="${msg.sender} + ' · ' + ${#temporals.format(msg.createdAt, 'd MMM, h:mm a')}"></small>
                     <span th:text="${msg.body}">Message</span>
-                    <span th:if="${msg.counterOffer != null}" class="badge">Offer: ৳<span th:text="${msg.counterOffer}"></span></span>
+                    <strong th:if="${msg.counterOffer != null}" th:text="' Offer: ৳' + ${msg.counterOffer}"></strong>
                 </div>
             </div>
 
-            <form th:if="${t.status == 'OPEN'}" th:action="@{/negotiations/{id}/message(id=${t.id})}" method="post" class="form-grid" style="margin-top: 12px;">
-                <input type="hidden" name="currentUser" th:value="${currentUser}"/>
+            <div class="offer-box">
+                <strong th:text="${t.status == 'ACCEPTED' ? 'Agreed share' : 'Current offer'} + ': ৳' + ${t.proposedShare}"></strong>
+                <th:block th:if="${t.status == 'OPEN'}">
+                    <span th:if="${myOffer}" class="meta">Waiting for a reply.</span>
+                    <form th:if="${involved and !myOffer and t.expenseId != null}"
+                          th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
+                        <input type="hidden" name="decision" value="ACCEPTED"/>
+                        <input type="hidden" name="seenShare" th:value="${t.proposedShare}"/>
+                        <button type="submit" class="btn btn-primary" th:text="'Accept ৳' + ${t.proposedShare}">Accept</button>
+                    </form>
+                    <form th:if="${involved or (t.expenseId == null and #strings.equalsIgnoreCase(currentUser, t.createdBy))}"
+                          th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
+                        <input type="hidden" name="decision" value="REJECTED"/>
+                        <button type="submit" class="btn btn-subtle">Reject &amp; close</button>
+                    </form>
+                </th:block>
+            </div>
+
+            <form th:if="${t.status == 'OPEN' and involved and t.expenseId != null}"
+                  th:action="@{/negotiations/{id}/message(id=${t.id})}" method="post" class="form-grid" style="margin-top: 12px;">
                 <div class="form-group span-2">
-                    <input type="text" name="body" placeholder="Write a reply or split explanation..." required/>
+                    <input type="text" name="body" maxlength="600" placeholder="Write a reply..." required/>
                 </div>
                 <div class="form-group">
-                    <input type="number" step="0.01" min="0.00" name="counterOffer" placeholder="Counter share (৳, optional)"/>
+                    <input type="number" step="0.01" min="0" name="counterOffer" placeholder="Counter share (optional)"/>
                 </div>
                 <div class="form-group btn-col">
                     <button type="submit" class="btn btn-primary">Send</button>
                 </div>
             </form>
-
-            <div th:if="${t.status == 'OPEN'}" style="display: flex; gap: 8px; margin-top: 8px;">
-                <form th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
-                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                    <input type="hidden" name="decision" value="ACCEPTED"/>
-                    <button type="submit" class="btn btn-sm btn-primary">Accept Proposed Split</button>
-                </form>
-                <form th:action="@{/negotiations/{id}/resolve(id=${t.id})}" method="post">
-                    <input type="hidden" name="currentUser" th:value="${currentUser}"/>
-                    <input type="hidden" name="decision" value="REJECTED"/>
-                    <button type="submit" class="btn btn-sm btn-subtle">Reject &amp; Close</button>
-                </form>
-            </div>
         </section>
     </main>
 </div>
+<script>
+    // Fills in the amounts for the chosen expense. The server checks them again.
+    (function () {
+        var select = document.getElementById('expenseId');
+        if (!select) { return; }
+        select.addEventListener('change', function () {
+            var option = select.options[select.selectedIndex];
+            document.getElementById('total').value = option.dataset.total || '';
+            document.getElementById('myShare').value = option.dataset.share || '';
+            document.getElementById('proposedShare').max = option.dataset.max || '';
+        });
+    })();
+</script>
 </body>
 </html>

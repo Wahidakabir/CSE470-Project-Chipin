@@ -9,7 +9,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final SessionAuthInterceptor sessionAuthInterceptor;
 
-    public WebConfig(SessionAuthInterceptor sessionAuthInterceptor) {
+    private final AdminAuthInterceptor adminAuthInterceptor;
+
+    public WebConfig(SessionAuthInterceptor sessionAuthInterceptor, AdminAuthInterceptor adminAuthInterceptor) {
+        this.adminAuthInterceptor = adminAuthInterceptor;
         this.sessionAuthInterceptor = sessionAuthInterceptor;
     }
 
@@ -18,6 +21,10 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(sessionAuthInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/login", "/register", "/forgot-password", "/reset-password", "/logout", "/error",
-                        "/css/**", "/js/**", "/images/**", "/webjars/**");
+                        "/css/**", "/js/**", "/images/**", "/webjars/**",
+                        "/admin/**", "/anomalies/*/**");
+        registry.addInterceptor(adminAuthInterceptor)
+                .addPathPatterns("/admin/**", "/anomalies/*/**")
+                .excludePathPatterns("/admin/login");
     }
 }

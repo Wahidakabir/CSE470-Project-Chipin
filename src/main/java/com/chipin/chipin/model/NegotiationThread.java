@@ -62,4 +62,27 @@ public class NegotiationThread {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<NegotiationMessage> getMessages() { return messages; }
     public void setMessages(List<NegotiationMessage> messages) { this.messages = messages; }
+
+    // The expense being negotiated, and the two people involved. Empty on chats made before this was added.
+    @Column(name = "expense_id")
+    private Long expenseId;
+
+    @Column(name = "debtor_name", length = 80)
+    private String debtorName;
+
+    @Column(name = "payer_name", length = 80)
+    private String payerName;
+
+    // Who made the current offer. Only the other person can accept it.
+    @Column(name = "last_offer_by", length = 80)
+    private String lastOfferBy;
+
+    public Long getExpenseId() { return expenseId; }
+    public void setExpenseId(Long expenseId) { this.expenseId = expenseId; }
+    public String getDebtorName() { return debtorName; }
+    public void setDebtorName(String debtorName) { this.debtorName = debtorName; }
+    public String getPayerName() { return payerName; }
+    public void setPayerName(String payerName) { this.payerName = payerName; }
+    public String getLastOfferBy() { return lastOfferBy; }
+    public void setLastOfferBy(String lastOfferBy) { this.lastOfferBy = lastOfferBy; }
 }

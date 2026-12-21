@@ -1,5 +1,7 @@
 package com.chipin.chipin.controller;
 
+import com.chipin.chipin.service.BillWorkspace;
+import com.chipin.chipin.service.BillWorkspaceService;
 import com.chipin.chipin.model.AppGroup;
 import com.chipin.chipin.model.AppGroupMember;
 import com.chipin.chipin.service.DashboardService;
@@ -18,22 +20,22 @@ import java.util.List;
 @Controller
 public class DashboardController {
 
-    private static final String DEFAULT_GROUP_ID = "group_01";
-    private static final List<String> DEMO_MEMBERS = List.of("Afifa", "Mufliha", "Musarrat", "Sayma");
-
     private final DashboardService dashboardService;
     private final GroupService groupService;
     private final CurrentUserAdvice userAdvice;
     private final DebtReminderService debtReminderService;
+    private final BillWorkspaceService workspaces;
 
     @Autowired
     public DashboardController(DashboardService dashboardService,
                                GroupService groupService,
                                CurrentUserAdvice userAdvice,
+                               BillWorkspaceService workspaces,
                                @Autowired(required = false) DebtReminderService debtReminderService) {
         this.dashboardService = dashboardService;
         this.groupService = groupService;
         this.userAdvice = userAdvice;
+        this.workspaces = workspaces;
         this.debtReminderService = debtReminderService;
     }
 
@@ -61,18 +63,21 @@ public class DashboardController {
             }
         }
 
+        // Numbers come only from the active account: your own, or a group you belong to.
+        BillWorkspace ws = workspaces.resolve(activeWorkspaceKey, activeUser);
+
         model.addAttribute("sections", dashboardService.getSections());
         model.addAttribute("featureCount", dashboardService.getFeatureCount());
-        model.addAttribute("summary", dashboardService.getSummary(DEFAULT_GROUP_ID, DEMO_MEMBERS, LocalDate.now()));
+        model.addAttribute("summary", dashboardService.getSummary(ws.groupId(), ws.members(), LocalDate.now()));
         if (debtReminderService != null) {
             try {
                 model.addAttribute("overdueDashboard",
-                        debtReminderService.getOverdueDashboard(DEFAULT_GROUP_ID, activeUser, LocalDate.now()));
+                        debtReminderService.getOverdueDashboard(ws.groupId(), activeUser, LocalDate.now()));
             } catch (Exception ignored) {
             }
         }
         model.addAttribute("currentUser", activeUser);
-        model.addAttribute("members", DEMO_MEMBERS);
+        model.addAttribute("members", ws.members());
         model.addAttribute("userGroups", userGroups);
         model.addAttribute("activeGroup", activeGroup);
         model.addAttribute("activeGroupMembers", activeGroupMembers);

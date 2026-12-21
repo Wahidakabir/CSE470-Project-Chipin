@@ -163,7 +163,8 @@ public class AccountStatusService {
     // Step 2 of a ban. Any group member except the requester and the member themselves can approve it.
     @Transactional
     public BanRequest approveBan(String approverId, Long requestId, String note) {
-        String approver = requireMember(approverId);
+        // A second admin may approve too; the requester still cannot.
+        String approver = auth.isAdmin(approverId) ? approverId.trim() : requireMember(approverId);
         String why = requireText(note, "Give a note for the approval.");
         BanRequest request = bans.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Ban request not found: #" + requestId));

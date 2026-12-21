@@ -24,7 +24,7 @@ public class TemporaryMembershipService {
         List<TemporaryMembership> list = repository.findByGroupIdOrderByIdDesc(groupId);
         LocalDate today = LocalDate.now();
         for (TemporaryMembership m : list) {
-            if ("ACTIVE".equalsIgnoreCase(m.getStatus()) && m.getEndDate() != null && !m.getEndDate().isAfter(today)) {
+            if ("ACTIVE".equalsIgnoreCase(m.getStatus()) && m.getEndDate() != null && m.getEndDate().isBefore(today)) {
                 m.setStatus("ARCHIVED");
                 repository.save(m);
             }
@@ -37,6 +37,9 @@ public class TemporaryMembershipService {
                                                   LocalDate startDate, LocalDate endDate, BigDecimal initialBalance) {
         if (memberName == null || memberName.isBlank()) {
             throw new IllegalArgumentException("Guest member name is required.");
+        }
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Start and end dates are required.");
         }
         if (endDate.isBefore(startDate)) {
             throw new IllegalArgumentException("End date cannot be before start date.");
@@ -54,8 +57,9 @@ public class TemporaryMembershipService {
     }
 
     @Transactional
-    public void updateBalanceAndArchive(Long id, BigDecimal finalBalance, boolean archiveNow) {
+    public void updateBalanceAndArchive(Long id, String groupId, BigDecimal finalBalance, boolean archiveNow) {
         TemporaryMembership m = repository.findById(id)
+                .filter(t -> groupId.equals(t.getGroupId()))
                 .orElseThrow(() -> new IllegalArgumentException("Temporary membership not found: " + id));
         if (finalBalance != null) {
             m.setFinalBalance(finalBalance.setScale(2, RoundingMode.HALF_UP));

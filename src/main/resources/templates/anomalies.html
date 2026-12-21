@@ -10,7 +10,16 @@
 </head>
 <body>
 <div class="app-shell">
-    <aside th:replace="~{fragments/appbar :: appbar('anomalies', '/anomalies')}"></aside>
+    <th:block th:unless="${isAdmin}">
+        <aside th:replace="~{fragments/appbar :: appbar('anomalies', '/anomalies')}"></aside>
+    </th:block>
+    <aside th:if="${isAdmin}" style="padding:24px;">
+        <h2>Chipin Admin</h2>
+        <p th:text="${currentUser}">System Admin</p>
+        <form th:action="@{/admin/logout}" method="post">
+            <button type="submit" class="btn btn-small">Log Out</button>
+        </form>
+    </aside>
 
     <main class="main-content">
 
@@ -102,7 +111,7 @@
             <li th:each="b : ${pendingBans}">
                 Request #<span th:text="${b.id}">1</span> against <strong th:text="${b.userId}">Sayma</strong>,
                 made by <span th:text="${b.requestedBy}">Afifa</span>: <span th:text="${b.reason}">reason</span>
-                <form th:action="@{/anomalies/users/ban-approve}" method="post">
+                <form th:if="${isAdmin}" th:action="@{/anomalies/users/ban-approve}" method="post">
                     <input type="hidden" name="currentUser" th:value="${currentUser}"/>
                     <input type="hidden" name="requestId" th:value="${b.id}"/>
                     <input type="text" name="note" maxlength="255" required placeholder="Approval note"/>

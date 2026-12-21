@@ -77,7 +77,10 @@ public class GroupController {
             session.removeAttribute(CurrentUserAdvice.SESSION_GROUP_NAME);
             ra.addFlashAttribute("successMessage", "Switched to your exclusive Personal Account.");
         } else {
-            groupService.findByWorkspaceKey(targetWorkspaceKey).ifPresent(grp -> {
+            groupService.getGroupsForUser(uname).stream()
+                    .filter(g -> g.getWorkspaceKey().equals(targetWorkspaceKey))
+                    .findFirst()
+                    .ifPresent(grp -> {
                 session.setAttribute(CurrentUserAdvice.SESSION_GROUP_ID, grp.getWorkspaceKey());
                 session.setAttribute(CurrentUserAdvice.SESSION_GROUP_NAME, grp.getName());
                 ra.addFlashAttribute("successMessage", "Switched to group '" + grp.getName() + "'.");

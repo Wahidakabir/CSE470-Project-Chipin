@@ -72,7 +72,9 @@ public class AuthService {
         String cleanDisplay = (displayName == null || displayName.isBlank())
                 ? Character.toUpperCase(prefix.charAt(0)) + prefix.substring(1)
                 : displayName.trim();
-        if (userRepository.existsByDisplayNameIgnoreCase(cleanDisplay)) {
+        if (cleanDisplay.equalsIgnoreCase(AdminAccounts.FIRST_ADMIN)
+                || cleanDisplay.equalsIgnoreCase(AdminAccounts.SECOND_ADMIN)
+                || userRepository.existsByDisplayNameIgnoreCase(cleanDisplay)) {
             throw new IllegalArgumentException("The name '" + cleanDisplay + "' is already taken. Choose another name.");
         }
         AppUser user = new AppUser();

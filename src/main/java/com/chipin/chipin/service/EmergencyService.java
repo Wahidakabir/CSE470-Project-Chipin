@@ -53,12 +53,13 @@ public class EmergencyService {
     }
 
     @Transactional
-    public EmergencyExpense contribute(Long emergencyId, String contributorId, double amount) {
+    public EmergencyExpense contribute(Long emergencyId, String groupId, String contributorId, double amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("Contribution amount must be greater than 0.");
         }
 
         EmergencyExpense emergency = emergencyRepository.findById(emergencyId)
+                .filter(e -> groupId.equals(e.getGroupId()))
                 .orElseThrow(() -> new IllegalArgumentException("Emergency request not found."));
 
         if ("FULFILLED".equals(emergency.getStatus())) {

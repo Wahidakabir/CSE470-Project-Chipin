@@ -124,7 +124,7 @@ class Features11To15IntegrationFixesTest {
         debtService = new DebtSimplificationService(expenseRepository, settlementRepository, roundUpService, verificationRepository);
         authService = new VerificationAuthorizationService("Afifa");
         userAdvice = new CurrentUserAdvice();
-        workspaceService = new BillWorkspaceService(groupService, List.of("Afifa", "Mufliha", "Musarrat", "Sayma"));
+        workspaceService = new BillWorkspaceService(groupService);
 
         AtomicReference<List<PaymentVerificationLifecycleListener>> listenersRef = new AtomicReference<>(List.of());
         PaymentVerificationLifecycleListener fanout = new PaymentVerificationLifecycleListener() {

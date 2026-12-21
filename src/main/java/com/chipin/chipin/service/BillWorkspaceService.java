@@ -1,7 +1,6 @@
 package com.chipin.chipin.service;
 
 import com.chipin.chipin.model.AppGroupMember;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,16 +10,13 @@ import java.util.List;
 public class BillWorkspaceService {
 
     private final GroupService groupService;
-    private final List<String> demoMembers;
 
-    public BillWorkspaceService(GroupService groupService,
-                                @Value("${chipin.group.members:Afifa,Mufliha,Musarrat,Sayma}") List<String> demoMembers) {
+    public BillWorkspaceService(GroupService groupService) {
         this.groupService = groupService;
-        this.demoMembers = demoMembers;
     }
 
     public BillWorkspace resolve(String workspaceKey, String displayName) {
-        return BillWorkspace.choose(workspaceKey, displayName, demoMembers, this::membersOfGroup);
+        return BillWorkspace.choose(workspaceKey, displayName, this::membersOfGroup);
     }
 
     private List<String> membersOfGroup(String workspaceKey) {

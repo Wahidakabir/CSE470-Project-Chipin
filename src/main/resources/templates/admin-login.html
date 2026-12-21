@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chipin — Admin Login</title>
+    <link rel="stylesheet" th:href="@{/css/chipin-ui.css}">
+    <link rel="stylesheet" th:href="@{/css/theme-fun.css}">
+    <style>
+        .auth-page {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 440px;
+        }
+        .auth-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .auth-tabs {
+            display: flex;
+            gap: 16px;
+            margin-top: 16px;
+            font-size: 0.95rem;
+        }
+    </style>
+    <link rel="stylesheet" th:href="@{/css/pastel-topnav.css}">
+</head>
+<body>
+<div class="auth-page">
+    <section class="card auth-card">
+        <div class="auth-brand">
+            <span class="brand-logo">C</span>
+            <div>
+                <h1 style="margin:0; font-size:1.4rem;">Chipin</h1>
+                <p class="subtitle" style="margin:0;">Admin login</p>
+            </div>
+        </div>
+
+        <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+        <form th:action="@{/admin/login}" method="post" class="form-grid" style="grid-template-columns: 1fr;">
+            <div class="form-group">
+                <label for="username">Admin username</label>
+                <input id="username" type="text" name="username" autocomplete="username" required/>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" autocomplete="current-password" required/>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Log In as Admin</button>
+        </form>
+
+        <div class="auth-tabs">
+            <a th:href="@{/login}">Back to user login</a>
+        </div>
+    </section>
+</div>
+</body>
+</html>

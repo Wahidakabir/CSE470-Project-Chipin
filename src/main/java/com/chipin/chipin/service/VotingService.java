@@ -58,9 +58,10 @@ public class VotingService {
     }
 
     @Transactional
-    public ExpenseProposal castVote(Long proposalId, String userId, String voteChoice,
+    public ExpenseProposal castVote(Long proposalId, String groupId, String userId, String voteChoice,
                                     List<String> groupMemberIds) {
         ExpenseProposal proposal = proposalRepository.findById(proposalId)
+                .filter(p -> groupId.equals(p.getGroupId()))
                 .orElseThrow(() -> new IllegalArgumentException("Proposal not found."));
 
         if (!"PENDING".equals(proposal.getStatus())) {

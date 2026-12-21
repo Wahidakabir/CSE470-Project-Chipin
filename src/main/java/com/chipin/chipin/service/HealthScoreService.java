@@ -1,5 +1,6 @@
 package com.chipin.chipin.service;
 
+import java.time.YearMonth;
 import com.chipin.chipin.model.*;
 import com.chipin.chipin.repository.*;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,12 @@ public class HealthScoreService {
 
     public HealthScoreReport generateReport(String groupId, List<String> members) {
         GroupBudgetConfig config = getOrCreateBudgetConfig(groupId);
-        List<Expense> expenses = expenseRepository.findByGroupId(groupId);
+        // Only this month's approved expenses count against the monthly budget.
+        YearMonth thisMonth = YearMonth.now();
+        List<Expense> expenses = expenseRepository.findByGroupId(groupId).stream()
+                .filter(e -> "APPROVED".equals(e.getStatus()))
+                .filter(e -> e.getCreatedAt() != null && YearMonth.from(e.getCreatedAt()).equals(thisMonth))
+                .toList();
         List<ExpenseProposal> proposals = proposalRepository.findByGroupIdOrderByCreatedAtDesc(groupId);
         List<EmergencyExpense> emergencies = emergencyRepository.findByGroupIdOrderByCreatedAtDesc(groupId);
 

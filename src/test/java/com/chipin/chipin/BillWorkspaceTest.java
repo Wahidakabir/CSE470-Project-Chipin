@@ -11,42 +11,36 @@ import static org.junit.jupiter.api.Assertions.*;
 // Feature 2: which group and which members the bills page uses. No database needed.
 class BillWorkspaceTest {
 
-    private static final List<String> DEMO = List.of("Afifa", "Mufliha", "Musarrat", "Sayma");
     private static final Function<String, List<String>> NO_GROUPS = key -> List.of();
 
     @Test
     void realGroupUsesItsOwnMembersAndKey() {
         Function<String, List<String>> groups = key -> List.of("Abcs", "Rimi");
-        BillWorkspace ws = BillWorkspace.choose("grp_abcs_trip_1234", "Abcs", DEMO, groups);
+        BillWorkspace ws = BillWorkspace.choose("grp_abcs_trip_1234", "Abcs", groups);
         assertEquals("grp_abcs_trip_1234", ws.groupId());
         assertEquals(List.of("Abcs", "Rimi"), ws.members());
     }
 
     @Test
-    void demoMemberInPersonalWorkspaceKeepsTheDemoGroup() {
-        BillWorkspace ws = BillWorkspace.choose("personal_mufliha", "Mufliha", DEMO, NO_GROUPS);
-        assertEquals(BillWorkspace.DEMO_GROUP_ID, ws.groupId());
-        assertEquals(DEMO, ws.members());
-    }
-
-    @Test
-    void demoNameMatchIgnoresCase() {
-        BillWorkspace ws = BillWorkspace.choose("personal_mufliha", "mufliha", DEMO, NO_GROUPS);
-        assertEquals(BillWorkspace.DEMO_GROUP_ID, ws.groupId());
+    void defaultAccountsAlsoHaveAPrivatePersonalWorkspace() {
+        BillWorkspace ws = BillWorkspace.choose("personal_mufliha", "Mufliha", NO_GROUPS);
+        assertEquals("personal_mufliha", ws.groupId());
+        assertEquals(List.of("Mufliha"), ws.members());
     }
 
     @Test
     void otherUserWorksAloneInTheirPersonalWorkspace() {
-        BillWorkspace ws = BillWorkspace.choose("personal_abcs", "Abcs", DEMO, NO_GROUPS);
+        BillWorkspace ws = BillWorkspace.choose("personal_abcs", "Abcs", NO_GROUPS);
         assertEquals("personal_abcs", ws.groupId());
         assertEquals(List.of("Abcs"), ws.members());
     }
 
     @Test
-    void groupKeyWithNoMembersFallsBackToPersonal() {
-        BillWorkspace ws = BillWorkspace.choose("grp_gone_1", "Abcs", DEMO, NO_GROUPS);
-        assertEquals("grp_gone_1", ws.groupId());
-        assertEquals(List.of("Abcs"), ws.members());
+    void outsiderGetsNothingFromAGroup() {
+        Function<String, List<String>> groups = key -> List.of("Rimi");
+        BillWorkspace ws = BillWorkspace.choose("grp_rimi_trip_1", "Abcs", groups);
+        assertEquals("none", ws.groupId());
+        assertTrue(ws.members().isEmpty());
     }
 
     @Test

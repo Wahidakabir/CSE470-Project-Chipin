@@ -17,14 +17,14 @@ public class VerificationAuthorizationService {
 
     private final Set<String> adminUsers;
 
-    public VerificationAuthorizationService(@Value("${chipin.group.admin-users:Afifa}") String adminUsersConfig) {
+    public VerificationAuthorizationService(@Value("${chipin.group.admin-users:System Admin,System Admin 2}") String adminUsersConfig) {
         if (adminUsersConfig != null && !adminUsersConfig.isBlank()) {
             this.adminUsers = Arrays.stream(adminUsersConfig.split(","))
                     .map(String::trim)
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.toSet());
         } else {
-            this.adminUsers = Set.of("Afifa");
+            this.adminUsers = Set.of(AdminAccounts.FIRST_ADMIN, AdminAccounts.SECOND_ADMIN);
         }
     }
 

@@ -90,6 +90,7 @@ public class AuthController {
     }
 
     private void storeSession(HttpSession session, AppUser user) {
+        session.removeAttribute(com.chipin.chipin.config.AdminAuthInterceptor.SESSION_ADMIN);
         session.setAttribute(CurrentUserAdvice.SESSION_USERNAME, user.getUsername());
         session.setAttribute(CurrentUserAdvice.SESSION_GMAIL, user.getGmail());
         session.setAttribute(CurrentUserAdvice.SESSION_DISPLAY_NAME, user.getDisplayName());

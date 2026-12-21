@@ -28,6 +28,11 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
         }
 
         HttpSession session = request.getSession(false);
+        // An admin may also open the anomaly review page.
+        if (path.equals(request.getContextPath() + "/anomalies") && session != null
+                && session.getAttribute(AdminAuthInterceptor.SESSION_ADMIN) != null) {
+            return true;
+        }
         boolean loggedIn = session != null && session.getAttribute(CurrentUserAdvice.SESSION_USERNAME) != null;
         if (!loggedIn) {
             response.sendRedirect(request.getContextPath() + "/login");
